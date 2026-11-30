@@ -1,0 +1,10 @@
+# Deny all by default: only explicitly whitelisted config is trackable.
+# Runtime state (service.json, cli.json, node_modules, package.json, ...)
+# accumulates here as OpenCode runs — ignore it unless a line below admits it.
+*
+!.gitignore
+!AGENTS.md
+!CONTEXT.md
+!README.md
+!opencode.json
+!skills/
