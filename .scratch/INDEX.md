@@ -1,5 +1,7 @@
 # Handoff Index
 
+- **active** — [handoff-tls-renewal.md](handoff-tls-renewal.md) — TLS renewal tooling **relocated 2026-11-30 to `~/projects/nginx-local`** (not a git repo): `bin/renew-tls.sh` (S3 fetch → pick newest → validate → install/reload/verify; `--check` = read-only watchdog) + required explicit `.env` (template `.env.example`, no defaults) + README "TLS Certificate Renewal" section. Verified read-only from the new home. Live :443 cert **expired 2026-08-02**; staged bundle valid → 2026-12-16. **Deferred by user until they trial-run the script:** AGENTS.md pointers (nginx-local repo-local + local-llm repo-local; global likely unnecessary) and expired-cert doc updates. Open: user fills `.env` (six values) + first real run.
+
 - **active (ready for digestion)** — [handoff-model-gate-guardrails.md](handoff-model-gate-guardrails.md) — GLM-5 access gate (pre-passed); Access Analyzer ✅; spend-guard SCP ✅; $10 budget + anomaly detection **skipped by user 2026-11-28** (POC simplification). All builds resolved — digest when ready.
 
 - **active** — [handoff-invoke-path.md](handoff-invoke-path.md) — **Fast path 2026-11-28:** TPM cap + invocation logging SKIPPED (user decision); inline POC policy on `ai-agent` **APPLIED** + direct `zai.glm-5` invoke **VERIFIED** (12 tokens); `bedrock-runtime:` action fix recorded; profile is region-empty (pin us-west-2). GLM-5 speaks **OpenAI chat-completions** shape — OpenCode native-bedrock may not be a drop-in (**main remaining risk**). Remaining: OpenCode hookup → e2e smoke.
