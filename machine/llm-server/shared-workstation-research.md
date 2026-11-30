@@ -2,6 +2,8 @@
 
 Distilled 2026-11-21 from `.scratch/handoff-shared-llm-workstation.md` (research complete 2026-11-19, calibrated 2026-11-20). The full handoff remains in place as reference until digestion; this is the durable subset worth keeping.
 
+**Updated 2026-11-30:** added the **M5 Max 128 GB** tier as an option (specs/pricing/TCO in §2, throughput in §3, matrix + synthesis in §4, branches note at the end).
+
 **Decision context:** shared workstation for two users, primary workload is frequent coding with OpenCode subagents serving local LLMs (27B-class at 4-bit), requiring parallelism (target 3 concurrent subagents @ 37k context). Mac Studio tiers compared against cloud branches. 7900 XTX (24 GB) baseline is not a candidate — caps at 1 subagent at 37k.
 
 ---
@@ -57,13 +59,15 @@ Over a 3-year horizon the bottleneck does **not** fully migrate to compute (65�
 
 ### Specs
 
-| | M5 Max (18c CPU / 40c GPU) | M5 Ultra (30c CPU / 64c GPU) |
-|:---|:---|:---|
-| Memory | 64 GB unified | 96 GB unified |
-| Bandwidth | 614 GB/s | **1,200 GB/s** |
-| Neural Engine | 16-core | 32-core |
-| Form factors | MacBook Pro, Mac Studio | Mac Studio |
-| Approx price | ~$3,799 | ~$5,499 |
+| | M5 Max 64 GB (18c CPU / 40c GPU) | M5 Max 128 GB (18c CPU / 40c GPU) | M5 Ultra (30c CPU / 64c GPU) |
+|:---|:---|:---|:---|
+| Memory | 64 GB unified | **128 GB unified** | 96 GB unified |
+| Bandwidth | 614 GB/s | 614 GB/s | **1,200 GB/s** |
+| Neural Engine | 16-core | 16-core | 32-core |
+| Form factors | MacBook Pro, Mac Studio | MacBook Pro, Mac Studio | Mac Studio |
+| Approx price | ~$3,799 | ~$5,099–5,399 | ~$5,499 |
+
+> **128 GB exists only on the 40-core GPU tier** — the 614 GB/s one, so no bandwidth penalty vs the 64 GB Max (the 32-core Max is fixed at 36 GB @ 460 GB/s). Verified 2026-11-30 against the Apple spec page linked below.
 
 > M5 Max also has a 32-core GPU tier @ 460 GB/s; the 40-core @ 614 GB/s is the comparison point.
 > Apple specs: [M5 Max / M5 Ultra](https://support.apple.com/en-us/128107) · [MacBook Pro M5 Max](https://support.apple.com/en-us/126318)
@@ -73,15 +77,16 @@ Over a 3-year horizon the bottleneck does **not** fully migrate to compute (65�
 
 - **M5 Ultra 96 GB / 1 TB base = $5,499** (shipped Sept 22, 2026) — the ~$5,500 ceiling is exact.
 - **M5 Max 64 GB / 1 TB = ~$3,799** (36 GB base is $2,499 but too small for the workload).
+- **M5 Max 128 GB (Mac Studio, 40-core) = $5,099** ([promptquorum](https://www.promptquorum.com/local-llms/apple-silicon-m5-local-llm)); an independent build guide prices the same config at [$5,399](https://medium.com/data-science-collective/m5-max-128gb-or-m5-ultra-96gb-the-mac-studio-buying-guide-for-local-llms-in-2026-5b7171d482af) — treat as **$5,099–5,399, i.e. within $100–400 of the Ultra**. The 64→128 GB step costs ~$1,300–1,600 because the 64/128 GB RAM upgrades have doubled in price under the 2026 DRAM shortage ([9to5Mac](https://9to5mac.com/2026/06/29/a-maxed-out-16-inch-macbook-pro-now-has-a-5-figure-price-tag/)). MacBook Pro 14/16″ M5 Max 128 GB also exists (fully-maxed 16″ = $14,549, storage-driven).
 - 256 GB tier +$4,000; 512 GB +$15,500 — both out of scope (budget ceiling locked at the 96 GB base).
 - Base 1 TB storage suffices for a 100–200 GB model library; skip Apple SSD upgrades (external TB5 ~$100/TB).
 
 **3-yr TCO (Ultra):** $5,499 + AppleCare+ $185 + electricity ~$420 (9 W idle / 385 W max, ~$11.50/mo at 8 h/day duty) − resale 40–50% (−$2,200–2,500) = **net ~$3,600–3,900 → ~$100–108/mo**.
-**Max floor nets ~$65–75/mo.** Mac efficiency displaces ~$700 of electricity vs a 7900 XTX-class tower over 3 years.
+**Max floor nets ~$65–75/mo. Max 128 GB nets ~$85–100/mo** ($5,099 + AppleCare+ $185 + electricity ~$420 − resale 40–50% (−$2,050–2,700) = net ~$3,000–3,650) — effectively Ultra-class monthly cost for half the bandwidth. Mac efficiency displaces ~$700 of electricity vs a 7900 XTX-class tower over 3 years.
 
 **Resale:** 40–50% at 36 mo (M2 Ultra retained 58–70% at 35 mo; M1 Ultra 41–53% at 50 mo). Sell peer-to-peer — Apple Trade In pays 35–55% of market on Studios. The 2026 DRAM-shortage premium for high-RAM Macs is temporary; expect structural 15–18%/yr decay to reassert by 2027.
 
-**Longevity:** 1,200 GB/s stays competent through the 3-yr window. Real risk is **capacity**, not bandwidth — 96 GB fits 27B + 70B-class models; 64 GB is tight if 100B+ quantized MoEs become the default coding model by year 3.
+**Longevity:** 1,200 GB/s stays competent through the 3-yr window. Real risk is **capacity**, not bandwidth — 96 GB fits 27B + 70B-class models; 64 GB is tight if 100B+ quantized MoEs become the default coding model by year 3. **128 GB Max hedges it further at 614 GB/s** — gpt-oss-120b (~63–65 GB MXFP4) already fits 96 GB, but GLM-5.3-Flash 1-bit (~93 GB) + KV only fits 128 with headroom. At $5,099–5,399 vs $5,499, the residual question is whether the ~$100–400 saving justifies the 614 vs 1,200 GB/s decode gap.
 
 ---
 
@@ -112,7 +117,9 @@ Batching stack: **oMLX / Splash / vLLM-metal / TensorFold — avoid llama.cpp fo
 | Ultra 2-way @37k | ~32 each | ~28–32 each |
 | Ultra 3-way @37k | ~32 each | **~22–28 each** (agg ~70–80) |
 | Max 3-way @37k | ~16 each | ~13–16 each (agg ~40–48) |
-| **Cold 37k prefill** | Ultra ~4 s / Max ~9 s | **Ultra ~25–30 s / Max ~45–55 s** |
+| Max 128 dense @37k | — | identical to the Max 64 rows above (bandwidth-identical at 614 GB/s) |
+| Max 128 gpt-oss-120b single | — | **~60–90 est.** (96 GB Ultra measured ~104 tok/s; DGX Spark 273 GB/s → 41; MoE decode is active-read + compute-capped, so the Ultra's edge on this model is ~1.2–1.7×, not 2×) |
+| **Cold 37k prefill** | Ultra ~4 s / Max ~9 s | **Ultra ~25–30 s / Max ~45–55 s** (Max 128 unchanged — prefill is compute, not capacity) |
 
 Caveat: no direct 3-concurrent dense-27B @37k measurement on Ultra exists — interpolated from the M3 Ultra batch shape + physics + the anecdotal 96 GB report. Qwen3.8's hybrid attention (16/64 layers keep KV) may make the 5.5 GB/stream KV assumption ~4× too big, which would favor 3-way throughput.
 
@@ -122,22 +129,22 @@ Caveat: no direct 3-concurrent dense-27B @37k measurement on Ultra exists — in
 
 ### Decision matrix axes
 
-| Axis | M5 Max 64 GB | M5 Ultra 96 GB | Cloud, open mid-tier (GLM-5.x / DeepSeek via HF) | Cloud, Claude-class (Bedrock Sonnet 5.5) |
-|:---|:---|:---|:---|:---|
-| Upfront capex | $3,799 | $5,499 | $0 (+ governance unblock) | $0 (+ TPM/budget/model grants) |
-| Effective 3-yr $/mo (net of resale) | ~$65–75 | ~$100–108 | $10–140, usage-based, no asset | $32 (light, cached) – $552 (heavy, uncached) |
-| Throughput, 3×37k subagents | ~13–16 each (agg ~40–48) | ~22–28 each (agg ~70–80) | not the constraint — our TPM cap is | same |
-| Cold 37k prefill | ~45–55 s | ~25–30 s | seconds (provider-side) | seconds |
-| 3-yr longevity | 64 GB tight if 100B+ MoE default by yr 3; 614 GB/s fine for MoE active reads | 96 GB fits 27B + 70B-class; capacity underwritten; compute is the weak flank at long ctx | elastic — always current models | elastic |
-| Privacy | source never leaves | source never leaves | source leaves to DeepInfra/Together — no training, but sampled logging, no contractual ZDR | strong no-training at Sonnet-class; avoid Fable-class (30-day AWS retention) |
-| Key risk | capacity wall by yr 3; prefill latency | prefill latency; compute flank | quality step-down vs Sonnet; our own SCP/budget governance stalls day one | cost blowout at heavy use; TPM friction |
+| Axis | M5 Max 64 GB | M5 Max 128 GB | M5 Ultra 96 GB | Cloud, open mid-tier (GLM-5.x / DeepSeek via HF) | Cloud, Claude-class (Bedrock Sonnet 5.5) |
+|:---|:---|:---|:---|:---|:---|
+| Upfront capex | $3,799 | $5,099–5,399 | $5,499 | $0 (+ governance unblock) | $0 (+ TPM/budget/model grants) |
+| Effective 3-yr $/mo (net of resale) | ~$65–75 | ~$85–100 | ~$100–108 | $10–140, usage-based, no asset | $32 (light, cached) – $552 (heavy, uncached) |
+| Throughput, 3×37k subagents | ~13–16 each (agg ~40–48) | ~13–16 each dense (bandwidth-identical to 64 GB); can instead hold gpt-oss-120b at ~60–90 single | ~22–28 each (agg ~70–80) | not the constraint — our TPM cap is | same |
+| Cold 37k prefill | ~45–55 s | ~45–55 s | ~25–30 s | seconds (provider-side) | seconds |
+| 3-yr longevity | 64 GB tight if 100B+ MoE default by yr 3; 614 GB/s fine for MoE active reads | hedges the 100B+ MoE risk further than 96 GB: gpt-oss-120b (~65 GB) fits either; GLM-5.3-Flash 1-bit (~93 GB) + KV fits only 128; 614 GB/s unchanged | 96 GB fits 27B + 70B-class; capacity underwritten; compute is the weak flank at long ctx | elastic — always current models | elastic |
+| Privacy | source never leaves | source never leaves | source never leaves | source leaves to DeepInfra/Together — no training, but sampled logging, no contractual ZDR | strong no-training at Sonnet-class; avoid Fable-class (30-day AWS retention) |
+| Key risk | capacity wall by yr 3; prefill latency | near-Ultra price for half the bandwidth — only wins on MacBook Pro portability or >96 GB 1-bit MoE fits | prefill latency; compute flank | quality step-down vs Sonnet; our own SCP/budget governance stalls day one | cost blowout at heavy use; TPM friction |
 
 ### Synthesis (the six things that actually drive the decision)
 
 1. **On price alone, open mid-tier cloud dominates**: $10–140/mo, no capex, never ages — and it's the like-for-like successor to the current `qwen3.6:27b` subagent stack (the primary agent already runs GLM-5.2 via HF daily — experiential data exists).
 2. **The Mac's case is not price.** It buys: source never leaving the machine, no throttle/outage dependence, flat marginal cost at heavy use, and a ~$2,400 residual asset at year 3.
 3. **The Ultra is the only configuration that beats Claude-class cloud at heavy use** (~$100/mo net vs $162–552/mo) — i.e., the Mac is also insurance against quality-tier escalation.
-4. **Max vs Ultra**: the premium nets to ~$30/mo after resale — Ultra buys 2× decode speed, the capacity the MoE trend rewards, and 8-bit headroom. The Max's remaining case is a hard budget cap at ~$3.8k.
+4. **Max vs Ultra**: the premium nets to ~$30/mo after resale — Ultra buys 2× decode speed, the capacity the MoE trend rewards, and 8-bit headroom. The Max's remaining case is a hard budget cap at ~$3.8k. *(2026-11-30: with the M5 Max 128 GB at $5,099–5,399, the Ultra premium compresses to ~$100–400 upfront (~$3–11/mo) — which strengthens the Ultra case: pay the residual for 2× bandwidth. The 128 GB Max only wins on MacBook Pro portability or if >96 GB 1-bit MoE headroom (GLM-5.3-Flash-class, ~93 GB) becomes load-bearing.)*
 5. **Engine choice is as load-bearing as tier** for the local branch: MLX-family batching server with prefix caching; llama.cpp multi-stream measured ~11 tok/s each.
 6. **Local overflow to cloud is a non-factor** ($20–150/yr realistic) — no hybrid machinery needed; a rare spill can ride the existing (unblocked) Bedrock path.
 
@@ -163,6 +170,7 @@ Household burn: **400–800M tok/mo** (per person 200–400M; husband assumed si
 | Mistral Small 3.2 24B (HF→DeepInfra) | $0.075 / $0.20 | **$0.08** (no-cache) | **$48** |
 | **M5 Ultra 96 GB — local** | — flat capex ~$100–108/mo | **~$0.17/M** (0.13–0.27 across burn) | flat ~$104 (not token-gated) |
 | **M5 Max 64 GB — local** | — flat capex ~$65–75/mo | **~$0.11/M** (0.08–0.19 across burn) | flat ~$70 (not token-gated) |
+| **M5 Max 128 GB — local** | — flat capex ~$85–100/mo | **~$0.15/M** (0.11–0.23 across burn) | flat ~$92 (not token-gated) |
 | Bedrock Sonnet 5.5 *(ref, closed)* | $3.00 / $15.00 ($0.30 cache) | ~$0.70 (cached) / ~$2.40 (no-cache) | ~$430 / ~$1,450 |
 | Bedrock Nova Pro / 2 Lite *(ref, closed)* | — | ~$0.4–0.85 | ~$234–510 |
 
@@ -219,3 +227,5 @@ Pull `--all` (lifetime), `--days 90`, `--days 30`, each with `--cost --models --
 4. **Longevity:** 3-year asset, reassess at year 4. NCM/compute-migration risk tracked but does not gate the purchase — if compute migrates to cloud by year 3, the Mac has already amortized most of its bandwidth-bound value.
 
 PC branch closed. M5 Max is the budget floor (~$3,799); M5 Ultra is the ceiling (~$5,499).
+
+**Update 2026-11-30:** M5 Max 128 GB added as an in-scope middle tier ($5,099–5,399 — under the locked ~$5,500 ceiling). It does not change the hinge question (§4); it reframes Max-vs-Ultra as near-identical price for half the bandwidth, with MacBook Pro portability and >96 GB 1-bit MoE headroom as its only differentiators.
