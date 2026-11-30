@@ -6,6 +6,7 @@ This is a **docs + live-config repo, not a code project.** Nothing builds, there
 
 1. `README.md` — stack overview, endpoints, and **Testing/Verification** for confirming live changes.
 1. User-wide agent rules live in [`opencode/AGENTS.md`](opencode/AGENTS.md) (auto-loaded by OpenCode). Per its precedence ladder, **this file governs work in this repo; it wins over the global file here.** Inherited protocols (commit policy, handoffs, lanes) are not restated.
+1. **Diagnose from the docs first.** Connectivity/stack issues often have a documented cause (e.g. [`network/client-connectivity.md`](network/client-connectivity.md)). Before re-deriving, check `docs/`, `network/`, `security/`, and the relevant `machine/<host>/` notes — the client is usually one of those documented hosts. And for weird, platform-specific client errors, web-search the **exact error string** early; it usually out-yields more local probing.
 
 ## Live redirect map — read before editing
 
