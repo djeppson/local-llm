@@ -1,2 +1,7 @@
 .env
 
+# nginx-local/ — live TLS key material and renewal config must never be tracked
+nginx-local/certs/
+nginx-local/certs-bak-*/
+nginx-local/.env
+

@@ -37,7 +37,7 @@ Verified live: **2026-11-11**.
 
 - **Access:**
 
-  - LAN: `https://dj7900-local.darrenjeppson.com/` — nginx (`/etc/systemd/system/nginx-local.service`, config `~/projects/nginx-local/conf.d/default.conf`) proxies 443 → `127.0.0.1:8080` with buffering disabled and 30-min timeouts for LLM streaming.
+  - LAN: `https://dj7900-local.darrenjeppson.com/` — nginx (`/etc/systemd/system/nginx-local.service`, config `~/projects/local-llm/nginx-local/conf.d/default.conf`) proxies 443 → `127.0.0.1:8080` with buffering disabled and 30-min timeouts for LLM streaming.
   - Localhost: `http://localhost:8080` (host networking, no port mapping).
 
 ## Configuration
@@ -104,5 +104,5 @@ podman exec -it open-webui bash
 
 - **Ollama** (LLM, ROCm/GPU, `:11434`) — system service `/etc/systemd/system/ollama.service`; models in `/var/lib/ollama/.ollama/models/` (see `docs/ollama.md`)
 - **SearXNG** (web search, `:8411`) — sibling container `searxng-core` in the same `podman-compose.yml`; config in `~/projects/local-llm/core-config/`
-- **nginx** (TLS, `:443` → `:8080`) — `~/projects/nginx-local/` + `/etc/systemd/system/nginx-local.service`
-- **Cert renewal** (certbot → S3 → `~/projects/nginx-local/certs/`) — see `~/projects/nginx-local/README.md`
+- **nginx** (TLS, `:443` → `:8080`) — `~/projects/local-llm/nginx-local/` + `/etc/systemd/system/nginx-local.service`
+- **Cert renewal** (certbot → S3 → `~/projects/local-llm/nginx-local/certs/`) — see `~/projects/local-llm/nginx-local/README.md`

@@ -14,31 +14,9 @@ How Ollama is set up on the primary LLM host. Verified live 2026-11-26.
 
 ## Service unit
 
-`/etc/systemd/system/ollama.service` — the tuning formerly in the drop-in `ollama.service.d/00-defaults.conf` was consolidated into this file on 2026-11-26; no drop-ins remain:
+`/etc/systemd/system/ollama.service` — the tuning formerly in the drop-in `ollama.service.d/00-defaults.conf` was consolidated into this file on 2026-11-26; no drop-ins remain.
 
-```ini
-[Unit]
-Description=Ollama Service
-After=network-online.target
-
-[Service]
-ExecStart=/usr/local/bin/ollama serve
-User=ollama
-Group=ollama
-Restart=always
-RestartSec=3
-Environment="PATH=/usr/local/bin:/usr/bin:/bin"
-Environment="HIP_VISIBLE_DEVICES=0"
-Environment="OLLAMA_KV_CACHE_TYPE=q4_0"
-Environment="OLLAMA_FLASH_ATTENTION=1"
-Environment="OLLAMA_CONTEXT_LENGTH=64000"
-Environment="OLLAMA_KEEP_ALIVE=30m"
-
-[Install]
-WantedBy=default.target
-```
-
-`OLLAMA_HOST` is deliberately unset: the default bind is loopback `127.0.0.1:11434`. `OLLAMA_HOME` is likewise unset — it resolves from the `ollama` user's home directory, which is `/var/lib/ollama` (see `getent passwd ollama`), so the model store lands at `/var/lib/ollama/.ollama/models`.
+The default bind is loopback `127.0.0.1:11434`. `OLLAMA_HOME` resolves from the `ollama` user's home directory, which is `/var/lib/ollama` (see `getent passwd ollama`), so the model store lands at `/var/lib/ollama/.ollama/models`.
 
 The repo ships an `ollama.service` symlink to the live system unit (see repo root).
 

@@ -6,7 +6,7 @@ This is a **docs + live-config repo, not a code project.** Nothing builds, there
 
 1. `README.md` — stack overview, endpoints, and **Testing/Verification** for confirming live changes.
 1. User-wide agent rules live in [`opencode/AGENTS.md`](opencode/AGENTS.md) (auto-loaded by OpenCode). Per its precedence ladder, **this file governs work in this repo; it wins over the global file here.** Inherited protocols (commit policy, handoffs, lanes) are not restated.
-1. **Diagnose from the docs first.** Connectivity/stack issues often have a documented cause (e.g. [`network/client-connectivity.md`](network/client-connectivity.md)). Before re-deriving, check `docs/`, `network/`, `security/`, and the relevant `machine/<host>/` notes.  And for weird, unique or surprising errors, web-search the **exact error string** early to give direction to local probing.
+1. **Diagnose from the docs first.** Connectivity/stack issues often have a documented cause (e.g. [`network/client-connectivity.md`](network/client-connectivity.md)). Before re-deriving, check `docs/`, `network/`, `security/`, and the relevant `machine/<host>/` notes. And for weird, unique or surprising errors, web-search the **exact error string** early to give direction to local probing.
 
 ## Live redirect map — read before editing
 
@@ -17,6 +17,7 @@ Some files in this repo **are** the running system (or the machine-wide agent co
 - `nginx-local.service` (symlink) → actually the systemd **system** unit `/etc/systemd/system/`. Editing it: live **system**-scoped unit — different reload path than the user units.
 - `podman-compose.yml` → actually the compose file the `local-llm` unit runs. Editing it: live stack (Open WebUI `:8080`, SearXNG `:8411`); change takes effect on `podman-compose up` / unit restart.
 - `core-config/` → actually bind-mounted as `/etc/searxng/` in the live `searxng-core` container. Editing it: **live SearXNG config, not reference material**.
+- `nginx-local/` → actually the TLS-terminating nginx (`:443` → `:8080`) the `nginx-local.service` unit runs: `conf.d/` + `certs/` are bind-mounted read-only into the live container, `podman-compose.yml` is the file that unit invokes, and `bin/renew-tls.sh` (+ gitignored `.env`) is the TLS renewal tooling. Editing it: **live proxy config and live-served key material — `certs/` and `.env` are gitignored and must never be committed**; changes take effect on `sudo systemctl restart nginx-local`.
 - `opencode/` → actually the **global** OpenCode config; `~/.config/opencode` is a symlink to this directory. Editing it: `AGENTS.md`, `CONTEXT.md`, `opencode.json`, `skills/` are injected with hot-reload into **every session of every repo on this machine**. User confirmation required before persisting edits (per the global file's own caution).
 
 Traps agents have tripped on:
@@ -33,6 +34,7 @@ Traps agents have tripped on:
 - `docs/` — stack setup guides + experiment notes; `prompts/` holds prompt-engineering notes.
 - `telemetry/` — point-in-time baselines; newest date first.
 - `core-config/` — live SearXNG config (see map above).
+- `nginx-local/` — live nginx reverse proxy + TLS renewal tooling (see map above).
 - `opencode/` — global agent config + skills (see map above).
 - `.scratch/` — agent handoffs; **disposable**, lifecycle + state in `INDEX.md`. On resuming work, check `INDEX.md` before anything else.
 

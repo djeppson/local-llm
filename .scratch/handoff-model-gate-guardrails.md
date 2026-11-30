@@ -40,7 +40,7 @@
 
 1. DONE (2026-11-28) — Create the spend-guard SCP and attach to 741297776185 (under `djeppson`). Applied: `spend-guard` **p-9xaszm54** (`arn:aws:organizations::422622447102:policy/o-tehe9bagfd/service_control_policy/p-9xaszm54`), both statements as approved, attached to 741297776185, verified via `list-policies-for-target`. Approved 2026-11-06; wide-scope Deny is deliberate — nothing legitimate on this account needs provisioned capacity or Marketplace, and narrow scoping only buys holes:
 
-    - **Decision (2026-11-28):** Keep both statements as approved 2026-11-06 (user choice). `DenyMarketplace` does duplicate org-root `deny-unused-svcs-regions` (`DenyUnusedGlobal`); deliberate redundancy — the bedrock spend-guard stays self-contained even if that org-root policy is later narrowed.
+   - **Decision (2026-11-28):** Keep both statements as approved 2026-11-06 (user choice). `DenyMarketplace` does duplicate org-root `deny-unused-svcs-regions` (`DenyUnusedGlobal`); deliberate redundancy — the bedrock spend-guard stays self-contained even if that org-root policy is later narrowed.
 
    ```json
    {

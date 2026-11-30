@@ -1,0 +1,9 @@
+services:
+  nginx-local:
+    image: docker.io/library/nginx:alpine
+    container_name: nginx-local
+    network_mode: host
+    restart: on-failure:5
+    volumes:
+      - ./conf.d:/etc/nginx/conf.d:ro
+      - ./certs:/etc/nginx/certs:ro
