@@ -2,7 +2,7 @@
 
 Distilled 2026-11-21 from `.scratch/handoff-shared-llm-workstation.md` (research complete 2026-11-19, calibrated 2026-11-20). The full handoff remains in place as reference until digestion; this is the durable subset worth keeping.
 
-**Updated 2026-11-30:** added the **M5 Max 128 GB** tier as an option (specs/pricing/TCO in §2, throughput in §3, matrix + synthesis in §4, branches note at the end).
+**Updated 2026-11-30:** added the **M5 Max 128 GB** tier as an option (specs/pricing/TCO in §2, throughput in §3, matrix + synthesis in §4, branches note at the end). Also pinned the 128 GB capacity hedge to a concrete list of current models — **§6**.
 
 **Decision context:** shared workstation for two users, primary workload is frequent coding with OpenCode subagents serving local LLMs (27B-class at 4-bit), requiring parallelism (target 3 concurrent subagents @ 37k context). Mac Studio tiers compared against cloud branches. 7900 XTX (24 GB) baseline is not a candidate — caps at 1 subagent at 37k.
 
@@ -217,6 +217,51 @@ Pull `--all` (lifetime), `--days 90`, `--days 30`, each with `--cost --models --
 
 ---
 
+## 6. The 128 GB capacity hedge, pinned to concrete current models (2026-11-30)
+
+§2/§4 hedge the 128 GB tier on "100B+ MoE and 1-bit MoE headroom." Pinned to named models, that hedge is specifically the **280B–320B "Flash" agentic tier**. Fit source: llmcheck's open dataset (v2026-11-28, 136 models) — **89 models fit 96 GB, 96 fit 128 GB → delta of exactly 7**, all in the 120–128 GB "usable quant" band.
+
+### The 7 models that fit 128 GB but not 96 GB
+
+| Model (2026 gen) | Total / active | Min. usable quant | KV @ 128K | Fit verdict |
+|:---|:---|:---:|:---|:---|
+| **GLM-5.3-Flash** (MIT) — *anchor* | 320B / 18B | 93–128 GB | ~1.4 GB (11.3 KB/tok, hybrid KDA+MLA) | 128 GB: comfortable, 1M ctx = 11.3 GB KV ✅ · 96 GB: 93 GB quant + any real ctx leaves no headroom ❌ |
+| **DeepSeek V4 Flash** (MIT) | 284B / 13B | 120 GB | ~0.8 GB (6.9 KB/tok, compressed attn) | 128 GB: 120 + ~7 GB (1M ctx) = ~127 GB ✅ · 96 GB: doesn't load ❌ |
+| **DeepSeek V4 Flash Vision-Exp** (MIT) | 305B / 13B | 120 GB | ~0.8 GB | same as above |
+| **Step-3.5-Flash** (Apache 2.0) | 196B / 11B | 120 GB | ~6.0 GB (49 KB/tok) | 128 GB: fits to ~200K ctx ✅ · 96 GB: ❌ |
+| **Qwen3.8-Flash-Next** (Qwen Custom) | 125B / 6B | 120 GB | ~3.0 GB (24.6 KB/tok) | 128 GB: fits ✅ · 96 GB: ❌ |
+| **dots3-note** preview (Apache 2.0) | 280B / 16B | 120 GB | ~1.8 GB (15 KB/tok) | 128 GB: fits to 512K ctx ✅ · 96 GB: ❌ |
+| **Qwen3-235B-A22B** (Apache 2.0, *prior gen*) | 235B / 22B | 128 GB | ~23.5 GB (192.5 KB/tok, full GQA) | 128 GB: tight, short ctx only · 96 GB: ❌ |
+
+> **Size conflict, GLM-5.3-Flash:** aiengineeringfromscratch cites a "smallest usable quant 93 GB" (unsloth's aggressive low-bit GGUF, raw weights); llmcheck's `minRam` is 128 GB (fit estimate incl. overhead). The 93 GB is the *raw weight* size — on 96 GB it leaves ~1 GB for KV, so real context (1M = 11.3 GB KV → ~104 GB total) does not fit. The 128 GB tier is where it runs with headroom; a quality-preserving quant sits near 128 GB.
+
+> **Current-vs-prior-gen nuance:** Qwen3-235B-A22B is prior-gen (full GQA, 192.5 KB/tok) and dots3-note is a preview. The clean **current** differentiators are **GLM-5.3-Flash**, the **DeepSeek V4 Flash** family, and **Step-3.5-Flash**.
+
+### What 96 GB Ultra still gets (its ceiling)
+
+- **Inkling-Small** (Thinking Machines, Apache 2.0): 276B / 12B active, 1M ctx — *exactly* 96 GB, zero headroom. **This is the top of what 96 GB can load.**
+- MiniMax-M2.7 (228.7B, 82 GB), Ling-3.0 Flash (124B, 96 GB), Mixtral 8x22B (88 GB, old), Laguna S 2.1 (118B, 96 GB)
+
+### What neither tier gets (context)
+
+MiniMax M2.5 (130 GB), Hy4 flash (134 GB), Hunyuan Hy3 (160 GB), Solar Open 2 (160 GB) — and the 1T+ flagships (Mistral Large 4 @ ~233 GB, Kimi K3.1 Pro @ ~1.5 TB, DeepSeek V4-Pro @ 1.6T) all need a 256/512 GB machine. **The hedge is not about the giant models — it is precisely the 280B–320B "Flash" agentic tier, where the current-generation local frontier lives.**
+
+### The hedge, made concrete (what 96 GB loses)
+
+1. **GLM-5.3-Flash** — Aug 2026 OpenRouter #1, 320B/18B, natively multimodal, up to 1M ctx. On 96 GB you load the 93 GB quant with almost nothing left for KV (full 1M context ≈ 104 GB total — won't fit). On 128 GB it runs at full context with 25+ GB spare.
+2. **DeepSeek V4 Flash** (Jul 31) — 284B/13B, 1M ctx, QAT-trained. On 128 GB it is the only current model in the index runnable *at 1M context* (~127 GB total). On 96 GB it is simply absent.
+3. **Step-3.5-Flash / dots3-note / Qwen3.8-Flash-Next** — the mid-tier agentic models of the 260B-class, all at the 120 GB floor.
+
+**What 96 GB keeps:** Inkling-Small (276B/12B, 1M ctx) — genuinely close, but strictly smaller in both total (276 vs 320B) and active params (12 vs 18B), and zero headroom instead of ~30 GB.
+
+**Speed cost to factor in:** all 11–18B-active MoEs, so decode is active-weight-bound — on 614 GB/s Max expect roughly **half the tok/s** of the same model on 1,200 GB/s Ultra (~13–18 vs ~26–40 tok/s class). The 128 GB trade: **more current-gen models + full context headroom, at ~2× slower decode** vs **the 276B ceiling, faster, no room to grow**.
+
+**Bottom line:** 128 GB = 96 GB + "GLM-5.3-Flash and DeepSeek V4 Flash at real context lengths." If the hedge question is *"what if the frontier keeps stepping up to the 280–320B Flash tier,"* then 96 GB has **already lost** — it is below the floor of the two most important open-weight releases of the past 90 days. If the realistic workload is the 120–235B class (gpt-oss-120b, MiniMax-M2.7, Inkling-Small), 96 GB covers it and the Ultra's bandwidth pays for itself in speed.
+
+> **Data provenance:** llmcheck `models.json` (v2026-11-28, 136 models) — `minRam` is the fit floor, KV additive (`KV_GB = bytesPerToken × tokens / 1e9`). Per-model KV bytes/token: GLM 11,264 · V4 Flash 6,880 · V4 Flash Vision-Exp 6,880 · Step-3.5-Flash 49,152 · Qwen3-235B-A22B 192,512 · Qwen3.8-Flash-Next 24,576 · dots3-note 14,976. KV @32K / @128K (GB): GLM 0.34 / 1.38 · V4 Flash 0.21 / 0.84 · Step 1.50 / 6.0 · Qwen3-235B 5.88 / 23.5 · Qwen3.8-Flash-Next 0.75 / 3.0 · dots3 0.46 / 1.83.
+
+---
+
 ## Branches locked (2026-11-19) — for reference
 
 1. **Budget ceiling:** M5 Ultra 96 GB base (~$5,500). 256/512 GB tiers and FP16-only models out of scope.
@@ -228,4 +273,4 @@ Pull `--all` (lifetime), `--days 90`, `--days 30`, each with `--cost --models --
 
 PC branch closed. M5 Max is the budget floor (~$3,799); M5 Ultra is the ceiling (~$5,499).
 
-**Update 2026-11-30:** M5 Max 128 GB added as an in-scope middle tier ($5,099–5,399 — under the locked ~$5,500 ceiling). It does not change the hinge question (§4); it reframes Max-vs-Ultra as near-identical price for half the bandwidth, with MacBook Pro portability and >96 GB 1-bit MoE headroom as its only differentiators.
+**Update 2026-11-30:** M5 Max 128 GB added as an in-scope middle tier ($5,099–5,399 — under the locked ~$5,500 ceiling). It does not change the hinge question (§4); it reframes Max-vs-Ultra as near-identical price for half the bandwidth, with MacBook Pro portability and >96 GB 1-bit MoE headroom as its only differentiators. **The 128 GB capacity hedge is pinned to named current models in §6** (the 7 that fit 128 GB but not 96 GB, the 96 GB ceiling, and the ~2× slower-decode trade).
