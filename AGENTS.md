@@ -6,7 +6,7 @@ This is a **docs + live-config repo, not a code project.** Nothing builds, there
 
 1. `README.md` — stack overview, endpoints, and **Testing/Verification** for confirming live changes.
 1. User-wide agent rules live in [`opencode/AGENTS.md`](opencode/AGENTS.md) (auto-loaded by OpenCode). Per its precedence ladder, **this file governs work in this repo; it wins over the global file here.** Inherited protocols (commit policy, handoffs, lanes) are not restated.
-1. **Diagnose from the docs first.** Connectivity/stack issues often have a documented cause (e.g. [`network/client-connectivity.md`](network/client-connectivity.md)). Before re-deriving, check `docs/`, `network/`, `security/`, and the relevant `machine/<host>/` notes — the client is usually one of those documented hosts. And for weird, platform-specific client errors, web-search the **exact error string** early; it usually out-yields more local probing.
+1. **Diagnose from the docs first.** Connectivity/stack issues often have a documented cause (e.g. [`network/client-connectivity.md`](network/client-connectivity.md)). Before re-deriving, check `docs/`, `network/`, `security/`, and the relevant `machine/<host>/` notes.  And for weird, unique or surprising errors, web-search the **exact error string** early to give direction to local probing.
 
 ## Live redirect map — read before editing
 
@@ -21,7 +21,7 @@ Some files in this repo **are** the running system (or the machine-wide agent co
 
 Traps agents have tripped on:
 
-- The `*.service` symlinks are the mechanism, not clutter — **keep them as symlinks.** Don't replace them with file copies, delete them, or "clean them up."
+- The `*.service` symlinks are the mechanism for exposing important system settings directly in a git tracked repo for audit purposes.
 - `machine/raspberry-pi/.config/` is **staging material for the Pi** (deployed there), not this host's live config and not a symlink.
 - `opencode/` can accumulate runtime state files (e.g. `cli.json`, `service.json`, `node_modules`, `package.json`) written by OpenCode — those are transient, gitignored, and **not** configuration.
 - "Docs" vs "live": `machine/`, `docs/`, `telemetry/`, `security/`, `network/`, `development/` are knowledge-base notes — edits are inert. The list above is the live surface — verify after editing (README Testing/Verification).
