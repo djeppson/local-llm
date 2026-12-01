@@ -1,6 +1,6 @@
 # Handoff — sec-review of `nginx-local/` (config set + TLS renewal script)
 
-**State:** new **Last updated:** 2026-11-30
+**State:** active **Last updated:** 2026-11-30
 
 ## Context
 
@@ -30,15 +30,21 @@ Per the area skills' Guidance sections — **standing position is deny until the
 - **CP Critical (CWE-78, OWASP ASI05 — RCE class):** prefer language-native invocation (quoting, parameterized APIs); any dynamic-input path named at the decision site. This class **must not be mitigated by documentation alone**. Decision needed: does `run.sh` stay as a runbook snippet, or is it retired/rewritten before any further change.
 - **SO Critical (CWE-863, OWASP ASI03, AISVS C9.5):** name the **minimum authority** the unattended Lambda→S3→auto-install chain actually needs, the **audit trail** for its actions, and the user's **explicit delegation decision** for this standing authority.
 
+## Decisions (2026-11-30, user)
+
+- **SO — `ESCALATE — cleared by user decision`.** Delegation granted, explicitly scoped: the unattended standing authority covers **issuance + staging only** (certbot-in-Lambda, DNS-01 via Route 53, LE; expiry-triggered via a DynamoDB TTL record; deterministic — no agentic logic). **Install/deploy is always manual and user-triggered** (`bin/renew-tls.sh`, sudo prompt at the deploy step) — the user is fine with that and it is the "logical last step". Remaining SO scope: pin the minimum-authority terms (trigger surface, S3 bucket policy, Lambda role scope) + audit trail — needs mgmt-account AWS-side facts; see Open decisions.
+- **CP — `ESCALATE — cleared by user decision`.** `run.sh` was the user's personal reference (how to use podman). Decision: **retire the script** — file deleted. The invocation is preserved as a reference example in `nginx-local/README.md` (§ "Running the container directly (reference)") in **quoted form** (`"$PWD"`) with a note that the unquoted original was the CWE-78 finding — the vulnerable pattern is not re-embedded in tracked docs. The systemd unit + `podman-compose.yml` remain the single deployment path.
+
 ## Advisory (High) — mitigation or user decision needed; not gating
 
 The four High findings above (SE credential lifetime; NE open :443 endpoint; NE `/ollama/` exposure in `orig.conf`; CP no-lock renewal). Note `conf.d/orig.conf` is a pre-change reference config, not the live one (`default.conf` is live-mounted).
 
 ## Open decisions / next phases
 
-1. **User guidance on the two Criticals** (section above) — gates any remediation work on the affected items.
-2. Once decisions land: apply remediations (each in its own small phase), then a **fresh, complete sec-review** — an interrupted or superseded run is never a resume point; only a complete 4-area run passes.
-3. Cross-check [handoff-tls-renewal.md](handoff-tls-renewal.md) — its trial run + staged-bundle expiry (2026-12-16) interact with the SO guidance (audit trail, minimum authority of the auto-install chain).
+1. ~~User guidance on the two Criticals~~ — **landed 2026-11-30** (see Decisions).
+2. **SO remaining: pin minimum authority + audit trail.** Facts needed from the mgmt-account side: who/what can trigger re-issuance (DynamoDB TTL-record deletion → Lambda — the trigger surface), the S3 bucket policy on `certbot-{mgmt}-us-east-1/dj7900-local.darrenjeppson.com/`, the Lambda execution-role scope (Route 53 / S3 / DynamoDB), and which audit trail exists (CloudTrail on mgmt, S3 access logs, CloudWatch). Two routes: user describes the setup → record as intended spec (unverified), or agent verifies against the live config — **using a human SSO profile needs prior explicit user approval** per the posture baseline (the pipeline lives in the mgmt account; the `ai-agent` profile is `ai`-account scoped and cannot see it).
+3. CP remediation is **applied** (`run.sh` deleted 2026-11-30; README reference example added). After the SO facts land (or are explicitly waived): a **fresh, complete sec-review** — an interrupted or superseded run is never a resume point; only a complete 4-area run passes.
+4. Cross-check [handoff-tls-renewal.md](handoff-tls-renewal.md) — its trial run (still pending: 3 blank AWS keys in `.env`) + staged-bundle expiry (2026-12-16) interact with the SO facts above.
 
 ## Suggested skills for next session
 
@@ -48,6 +54,6 @@ The four High findings above (SE credential lifetime; NE open :443 endpoint; NE 
 
 ## Resume checklist
 
-1. Re-read the `## Security Review` section — the ESCALATE result and the two Critical guidance lines are the load-bearing record.
-2. Ask the user: has the SO delegation decision been made? Has a call been made on `run.sh` (CP)?
-3. Check [handoff-tls-renewal.md](handoff-tls-renewal.md) for pipeline state (trial run, staged bundle expiry) before discussing the auto-install chain's authority/audit trail.
+1. Re-read the `## Security Review` section (findings record) and `## Decisions (2026-11-30)` (clearances + scope).
+2. Next work item: SO minimum-authority + audit-trail facts (Open decisions #2) — decide the route: user describes the setup vs. SSO-verified against the live config (SSO use needs explicit approval first).
+3. Check [handoff-tls-renewal.md](handoff-tls-renewal.md) for pipeline state (trial run still pending; staged bundle expires **2026-12-16**).

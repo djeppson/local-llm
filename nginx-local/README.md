@@ -30,6 +30,21 @@ Same pattern as [`local-llm`](../README.md) — a `podman-compose.yml` driven by
 
 Nginx binds to ports 443 and 80, which are privileged (< 1024). The container must run as root, so the systemd service lives in `/etc/systemd/system/` rather than `~/.config/systemd/user/`.
 
+### Running the container directly (reference)
+
+The service unit is the deployment mechanism. The equivalent manual invocation (run from this directory) is:
+
+```bash
+sudo podman run -d --name nginx-local \
+  --network=host \
+  --restart on-failure:5 \
+  -v "$PWD"/conf.d:/etc/nginx/conf.d \
+  -v "$PWD"/certs:/etc/nginx/certs:ro \
+  docker.io/library/nginx:alpine
+```
+
+(2026-11-30: the former `run.sh` was retired — its unquoted `$(pwd)` was a CWE-78 finding in the sec-review. This quoted form is kept only as reference; the unit remains the single deployment path.)
+
 ## TLS Certificate Renewal
 
 The cert for `dj7900-local.darrenjeppson.com` is issued for you in AWS: certbot runs in a **Lambda** (DNS-01 via Route 53), drops the bundle in S3 (`s3://certbot-{MANAGEMENT_ACCOUNT}-us-east-1/dj7900-local.darrenjeppson.com/`), and re-issuance is triggered by a DynamoDB record whose TTL expires before the real one. **`bin/renew-tls.sh` is the whole host side**: fetch the newest bundle from S3 → pick the freshest one → validate it → back up + install into `certs/` → `nginx -t` (auto-rollback) → restart the service → verify what `:443` is actually serving.
