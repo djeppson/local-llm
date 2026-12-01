@@ -1,4 +1,4 @@
-# jeppmini — Apple Mac mini
+# jeppmini — Apple Mac mini (Early 2023)
 
 Secondary machine; no local LLM stack currently. Tracked here as a future-workload candidate (M2 Pro, 16GB unified memory).
 
