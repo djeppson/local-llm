@@ -49,7 +49,7 @@ These services provide a complete self-hosted local AI productivity solution
   - Open WebUI: https://dj7900-local.darrenjeppson.com/
   - SearXNG: http://dj7900-local.darrenjeppson.com:8411
 
-> ⚠️ As of 2026-11-17 the TLS cert for `dj7900-local.darrenjeppson.com` is **expired** (since 2026-08-02). See [`telemetry/baseline-2026-11-17.md`](./telemetry/baseline-2026-11-17.md).
+> ℹ️ The TLS cert for `dj7900-local.darrenjeppson.com` was expired from 2026-08-02 until renewed on 2026-11-30; the live cert (Let's Encrypt) is valid to **2026-12-16**. History: [`telemetry/baseline-2026-11-17.md`](./telemetry/baseline-2026-11-17.md); renewal process: [`nginx-local/README.md`](./nginx-local/README.md) § TLS Certificate Renewal.
 
 ## Testing/Verification
 

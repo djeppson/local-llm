@@ -98,7 +98,7 @@ podman exec -it open-webui bash
 
 - **Keep the pin.** v0.9.5 broke web retrieval; the stack was rolled back to v0.9.4 for that reason (compose comment + git history). If updating, test the SearXNG RAG path first, and restore `v0.9.4` if search regresses.
 - 1 uvicorn worker is fine for single-user use; raise `UVICORN_WORKERS` only if needed.
-- The TLS cert for the domain was reported **expired** in prior research notes (2026-11-11). Out of scope here, but it affects access via `dj7900-local.darrenjeppson.com` — verify cert renewal before treating "not reaching the site" as an Open WebUI issue.
+- The TLS cert for the domain was expired until 2026-11-30 (valid to 2026-12-16 since). If a browser starts warning about the cert, treat it as a cert problem, not an Open WebUI problem — renewal process in `nginx-local/README.md` § TLS Certificate Renewal.
 
 ## Related components (pointers only)
 
