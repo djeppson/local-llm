@@ -16,17 +16,17 @@ opencode stats --days 30 --cost --models --json   # machine-readable window for 
 
 ## Command reference
 
-| Flag | Effect |
-|---|---|
-| `--days N` | Rolling window of the last N days (`--days 0` = today) |
-| `--year YYYY` | Calendar year |
-| `--all` | Lifetime |
-| `--project .` or `--project <id>` | Restrict to one project |
-| `--models` | Per-model table: tokens, steps, cost |
-| `--cost` | Cost & tokens section (includes `cached input` %) |
-| `--tools` | Tool reliability (calls, failures, P50 durations) |
-| `--limit N` | Rows shown in detailed sections |
-| `--json` | Single JSON aggregate; stable shape for scripting |
+| Flag                              | Effect                                                                                                                                                                                |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--days N`                        | Rolling window of the last N days; `--days 0` = calendar today. "Last 24 hours" = `--days 1`, "today" = `--days 0` — the two diverge across midnight, so state which you're reporting |
+| `--year YYYY`                     | Calendar year                                                                                                                                                                         |
+| `--all`                           | Lifetime                                                                                                                                                                              |
+| `--project .` or `--project <id>` | Restrict to one project                                                                                                                                                               |
+| `--models`                        | Per-model table: tokens, steps, cost                                                                                                                                                  |
+| `--cost`                          | Cost & tokens section (includes `cached input` %)                                                                                                                                     |
+| `--tools`                         | Tool reliability (calls, failures, P50 durations)                                                                                                                                     |
+| `--limit N`                       | Rows shown in detailed sections                                                                                                                                                       |
+| `--json`                          | Single JSON aggregate; stable shape for scripting                                                                                                                                     |
 
 Flags combine freely. Windows are the only time controls — there is no monthly grouping or embedded time series.
 
@@ -38,6 +38,7 @@ From the `--json` shape (`tokens` block at top level; per model under `models[]`
 - **Cached input %** = `cache.read / (cache.read + input)` — printed directly by `--cost`. This is the *comparable* cache metric for the cost model's assumed cache-hit fraction.
 - **Cost per model** = `models[].cost` — recorded USD; no rate math needed.
 - **Burn rate ($/mo)** = window `cost` ÷ window days × 30 — derive from `--days 30` and cross-check with `--days 90`.
+- **Variant rows:** `models[]` can list one model across several rows (per variant, some zero-token). Sum rows sharing (providerID, base model id) before computing any per-model metric.
 
 ## Caveats — do not misread the data
 
@@ -50,34 +51,45 @@ From the `--json` shape (`tokens` block at top level; per model under `models[]`
 
 Local models record `cost: 0` (owned hardware). Whenever you do cost or financial analysis (`--cost`, burn rate, TCO, per-model cost tables), also report a **Local model estimate** section: the market-equivalent value of locally-processed tokens, computed below. Report it **separately** from recorded cloud spend — it is a market-equivalent estimate, not a deduction, and not the hardware TCO.
 
-### Pricing lookup (per model, first hit wins)
+### Compute it with the script
 
-1. **Listed.** OpenRouter first: `curl -s https://openrouter.ai/api/v1/models/<id>/endpoints` — per-provider `pricing` in **$ per token** (×1M for $/M), incl. `input_cache_read`. If OpenRouter has no listing, HF Router: `curl -s https://router.huggingface.co/v1/models/<id>` — per-provider `pricing` in **$/M** directly, `status: live`, `is_free`.
-2. **Proxy (base).** Unlisted: follow the hub `base_model:` tag (`curl -s "https://huggingface.co/api/models?search=<name>&limit=10"` → `tags`) to the base architecture and price that; tag the line `proxy→<base>`.
-3. **Proxy (class).** No base: price by parameter-count / MoE class against listed comparables; tag `class proxy` and state the assumption.
+`scripts/local_model_estimate.py` (stdlib only, no credentials) runs `opencode stats` itself, selects the `cost: 0` models, resolves their hub IDs, pulls live per-provider pricing, and emits the report shape below. The pricing pitfalls used to be prose to remember; they are now script behavior:
 
-Tag **every** line with its tier. Use the full live-provider spread to build the per-model range; one live provider means a single rate.
+```sh
+python3 scripts/local_model_estimate.py --days 1            # same window as the stats report
+python3 scripts/local_model_estimate.py --days 30 --verbose # + full per-provider table
+```
 
-### Token → dollar rules
+- **ID resolution:** `model-map.json` → `--as LOCAL=HUB-ID` → OpenRouter search (`GET /models?q=<term>`). Local tags are **not** hub IDs, and appending a search term to the model *list* endpoint silently returns the unfiltered default list — the search endpoint is the only way to search. Ambiguous search results are refused, not guessed: pass `--as`, then `--remember` to persist the mapping into `model-map.json` for future runs.
+- **Token → dollar, per provider:** `in × prompt + out × completion + reasoning × (internal_reasoning, else the completion rate) + cache.read × (input_cache_read, else 20–50% of input, flagged on that provider line)`. OpenRouter prices are $/token; the HF Router fallback is $/M — the script applies each hub's own units.
+- **Outlier screening:** a provider >5× the median of provider totals is footnoted and excluded from the range — one premium endpoint must not define the top.
+- **Exit 2** = one or more model unresolved; use the fallback tiers below.
 
-- **Output** (and reasoning, where not separately priced) at the output rate; **fresh input** at the input rate.
-- **`cache.read`** at the provider's `input_cache_read` rate (OpenRouter only). Where no cache field exists (HF Router), assume **20–50% of the input rate** and flag the assumption on that line.
+### Fallback tiers (unlisted on OpenRouter or HF Router)
+
+Price manually and tag the line with its tier:
+
+1. **Proxy (base).** Follow the hub `base_model:` tag (`curl -s "https://huggingface.co/api/models?search=<name>&limit=10"` → `tags`) to the base architecture and price that: `proxy→<base>`.
+1. **Proxy (class).** No base: price by parameter-count / MoE class against listed comparables: `class proxy`, state the assumption.
 
 ### Report shape
 
+The script's plain output matches this shape (keep its footnotes — excluded outliers, assumed cache rates — verbatim):
+
 ```text
 Local model estimate — <window>
-  qwen3.8:27b    in 17.6M / out 3.5M / cache 79.8M    $4.1–9.6     listed
-  ornith-1.5:35b in ...  / out ...  / cache ...       $0.8–1.4     proxy→Qwen3.6-35B-A3B
-  total: $6.5–12.0  (≈$9.5 midpoint)
+  qwen3.8:27b    in 2.0M / out 504K / cache 8.0M     $0.74–$3.52   listed -> qwen/qwen3.8-27b
+    outlier: Cerebras $10.67 (excluded, >5x median)
+  ornith-1.5:35b in ...   / out ...   / cache ...    $0.8–$1.4    proxy→Qwen3.6-35B-A3B
+  total: $1.5–$4.9  (≈$3.2 midpoint)
 ```
 
-Per-model range from the provider spread; total = sum of per-model ranges; point estimate = midpoint of the total range (or a stated choice with a one-line reason). Carry each line's tier tag.
+Per-model range from the live-provider spread (outliers footnoted); total = sum of per-model ranges; point estimate = midpoint of the total range (or a stated choice with a one-line reason).
 
 ## Calibration workflow
 
 1. Pull two windows: `opencode stats --days 30 --cost --models --json` and `opencode stats --all --cost --models --json`.
-2. Derive the metrics above per model. Report per-model, not just aggregate — model-switching (e.g. GLM-5.2 vs Qwen vs Ollama) hides inside aggregates.
-3. Prefer the recent window for forward-looking factors; the lifetime window for the long-run TCO view.
-4. Compare real factors against the cost model's assumed factors — take the assumed values from the cost model being calibrated. Flag drift > 10 percentage points as material, and note the direction (assumption over- or under-states cost).
-5. Feed adjusted factors back into the cost model and re-render; state which numbers changed and why.
+1. Derive the metrics above per model. Report per-model, not just aggregate — model-switching (e.g. GLM-5.2 vs Qwen vs Ollama) hides inside aggregates.
+1. Prefer the recent window for forward-looking factors; the lifetime window for the long-run TCO view.
+1. Compare real factors against the cost model's assumed factors — take the assumed values from the cost model being calibrated. Flag drift > 10 percentage points as material, and note the direction (assumption over- or under-states cost).
+1. Feed adjusted factors back into the cost model and re-render; state which numbers changed and why.
