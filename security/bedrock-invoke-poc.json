@@ -10,7 +10,8 @@
                 "bedrock:CountTokens"
             ],
             "Resource": [
-                "arn:aws:bedrock:us-west-2::foundation-model/*"
+                "arn:aws:bedrock:us-west-2::foundation-model/*",
+                "arn:aws:bedrock:us-west-2:741297776185:inference-profile/*"
             ]
         },
         {
