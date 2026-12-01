@@ -10,7 +10,7 @@
                 "bedrock:CountTokens"
             ],
             "Resource": [
-                "arn:aws:bedrock:us-west-2::foundation-model/zai.glm-5"
+                "arn:aws:bedrock:us-west-2::foundation-model/*"
             ]
         },
         {
