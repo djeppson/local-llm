@@ -52,25 +52,6 @@
     { "action": "external_directory", "resource": "/tmp/**", "effect": "allow" },
   ],
   "providers": {
-    "huggingface": {
-      "models": {
-        "zai-org/GLM-5": {
-          "settings": {
-            "max_completion_tokens": 12000
-          }
-        },
-        "zai-org/GLM-5.2": {
-          "settings": {
-            "max_completion_tokens": 12000
-          }
-        },
-        "Qwen/Qwen3.8-27B": {
-          "settings": {
-            "max_completion_tokens": 32000
-          }
-        }
-      }
-    },
     "ollama": {
       "models": {
         "qwen3.8:27b": {
