@@ -1,0 +1,20 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DenyProvisionedCapacity",
+      "Effect": "Deny",
+      "Action": [
+        "bedrock:PurchaseProvisionedModelCapacity",
+        "bedrock:*ProvisionedModelThroughput*"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "DenyMarketplace",
+      "Effect": "Deny",
+      "Action": "aws-marketplace:*",
+      "Resource": "*"
+    }
+  ]
+}
