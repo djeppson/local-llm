@@ -6,7 +6,9 @@
       "Effect": "Deny",
       "Action": [
         "bedrock:PurchaseProvisionedModelCapacity",
-        "bedrock:*ProvisionedModelThroughput*"
+        "bedrock:CreateProvisionedModelThroughput",
+        "bedrock:DeleteProvisionedModelThroughput",
+        "bedrock:UpdateProvisionedModelThroughput"
       ],
       "Resource": "*"
     },
