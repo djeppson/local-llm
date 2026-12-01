@@ -73,6 +73,12 @@ The cert for `dj7900-local.darrenjeppson.com` is issued for you in AWS: certbot 
 
 The current live cert is Let's Encrypt, valid to **2026-12-16** (installed 2026-11-30); the TTL-triggered re-issuance should land a fresh bundle in S3 before then.
 
+### Operational gotchas
+
+- **No expiry emails, no OCSP:** Let's Encrypt killed expiry emails (Jun 2025) and OCSP (Aug 2025). The only warning that a cert is about to die is the pipeline's TTL re-issuance landing a fresh bundle in S3. There is an existing mechanism to email the user when a new certificate bundle is generated (typically days before expiration).
+- **A broken issuance can pause the whole ACME account** (LE rate limits: repeated auth failures → account pause) — keep the trigger surface deterministic (TTL expiry + manual invoke only).
+- **Lifetimes are shrinking:** LE 90d today → 64d Feb 2027 → 45d Feb 2028 — the renewal cycle gets tighter, not looser.
+
 ## Proxy Configuration
 
 Currently this hosts Open WebUI at the root of the hostname. The config in `conf.d/default.conf` includes:
