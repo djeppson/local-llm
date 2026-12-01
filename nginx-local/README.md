@@ -82,6 +82,12 @@ Currently this hosts Open WebUI at the root of the hostname. The config in `conf
 - **Static assets** (`/static/`) — buffered, cached for 7 days
 - **Default** (`/`) — standard proxy pass to Open WebUI on `127.0.0.1:8080`
 
+## Trust boundary
+
+The endpoint is a **single-user personal stack** — the trust boundary at the edge is **Open WebUI's own account authentication** (self-registration is **closed**; user-confirmed 2026-11-30). Nginx performs no authentication of its own. The endpoint is intentionally reachable from the internet over TLS at `dj7900-local.darrenjeppson.com`, with **no IP/origin restriction** applied.
+
+> Recorded 2026-11-30 (sec-review run 3, NE-1 CWE-306 + NE-2 CWE-923 — **accepted + documented**).
+
 ## Management
 
 ```bash

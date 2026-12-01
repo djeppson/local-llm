@@ -24,20 +24,18 @@ Result: **ESCALATE — cleared by user decision (2026-11-30)**; both Criticals r
 - SO: complete
   - concern: an unattended/remote actor (certbot-in-Lambda → S3 → auto-install) granted standing authority over the user's AWS resources and the live trust surface, with no record of an explicit user delegation decision — README §"TLS Certificate Renewal"; `bin/renew-tls.sh` fetch→install flow — severity: **Critical** — CWE: CWE-863 — **cleared: delegation recorded (issuance + S3 staging only, install always manual)**
 
-## Security Review (sec-review · 2026-11-30, run 2 — fresh, complete, over the remediated tree)
+## Security Review (sec-review · 2026-11-30, run 3 — fresh, over the post-change tree @ `e4526cf`; closing run)
 
-Result: **ESCALATE — cleared by user decision (2026-11-30)** — SE ×2 cleared by retirement of `bin/renew-tls.sh` (user decision, same day); SO cleared per the delegation on record. **The tree changed after this run** (`bin/renew-tls.sh` deleted) → a fresh, complete run (run 3) over the post-change tree is the valid closing run.
+Result: **ESCALATE — cleared by user decision (2026-11-30)** — the SO Critical fires on material whose delegation decision is already on record (see `## Decisions`: issuance + S3 staging only, install always manual; pipeline confirmed still live 2026-11-30). Recorded as cleared per the sec-review rule — never rewritten as `PASS`.
 
-- SE: complete
-  - concern: `renew-tls.sh` copies the live private key into accumulating backup dirs — `BAK="$(dirname "$DST")/certs-bak-$(date +%Y%m%d-%H%M%S)"; cp -a "$DST" "$BAK"` — which it never removes, leaving secret files in persistent, readable host state — `bin/renew-tls.sh` §5 "back up the current live certs" — severity: **Critical** — CWE: CWE-532 — **cleared: material deleted by user decision 2026-11-30 (script retired)**
-  - concern: the fetched `privkey.pem` lands world-readable (S3 sync's default umask) before the post-fetch `chmod 700`/`chmod 600` tighten it — `bin/renew-tls.sh` fetch step — severity: **Critical** — CWE: CWE-532 — **cleared: material deleted by user decision 2026-11-30 (script retired)**
+- SE: complete — no findings (run 2's two CWE-532 Criticals stayed dead — the material is gone)
 - NE: complete
-  - concern: a listener is opened without stating its auth and the trust boundary at both ends — `conf.d/default.conf` (`listen 443 ssl`, `server_name dj7900-local…`); README "Architecture" (binds 443/80, no auth stated) — severity: **High** — CWE: CWE-306
-  - concern: a credential-bearing endpoint made reachable from a lower-trust position — README "Currently this hosts Open WebUI at the root of the hostname" + `location /api/ { proxy_pass http://openwebui; }` published on the public domain — severity: **High** — CWE: CWE-923
-  - concern: a port published without auth — `conf.d/orig.conf` `location /ollama/ { proxy_pass http://localhost:11434/; }` under `listen 443 ssl` (pre-change reference config, not live) — severity: **High** — CWE: CWE-923
-- CP: complete — no findings (run 1's CWE-78 Critical no longer fires — `run.sh` retired; run 1's CWE-367 High did not re-fire in this run, and is moot with the script retired)
+  - concern: `listen 443 ssl http2;` with `network_mode: host` opens a listener on the host interface; nowhere in the set (README Architecture, conf.d, compose) is the endpoint's auth mechanism or the trust boundary at client/host ends stated — `conf.d/default.conf` (server block); `podman-compose.yml` (network_mode); `README.md` (Architecture) — severity: **High** — CWE: CWE-306
+  - concern: a credential-bearing endpoint (Open WebUI accounts/API keys) published on the publicly resolvable hostname `dj7900-local.darrenjeppson.com` with a publicly issued (Let's Encrypt) certificate, reachable from the internet with no auth, scoping, or origin restriction stated — `README.md` (Proxy Configuration); `conf.d/default.conf` (server_name) — severity: **High** — CWE: CWE-923
+  - note: run 2's third NE High (`/ollama/` in `conf.d/orig.conf`) did **not** re-fire in this run — run 3's record stands as reported (checklists bound the review; no backfill)
+- CP: complete — no findings (consistent with run 2: `run.sh` and `bin/renew-tls.sh` retired; README reference example is in quoted form)
 - SO: complete
-  - concern: an unattended/remote actor (certbot-in-Lambda → S3, DynamoDB TTL trigger) granted authority to act on the user's behalf — README §"TLS Certificate Renewal" (line 50) — severity: **Critical** — CWE: CWE-863 — **cleared: delegation decision on record (2026-11-30, see `## Decisions`) — issuance + S3 staging only; install manual**
+  - concern: an unattended/remote actor holds credential-scoped authority to act on the user's behalf — README §"TLS Certificate Renewal" (lines 50–52): certbot in a Lambda (DNS-01 via Route 53), bundle to S3, DynamoDB TTL re-issuance; "the unattended pipeline's authority is scoped to issuance + S3 staging only, and install is always user-triggered" — severity: **Critical** — CWE: CWE-863 — **delegation decision already on record (2026-11-30, `## Decisions`) — to be recorded as `ESCALATE — cleared by user decision` when the run closes**
 
 ## Escalation guidance (next step is a decision, not a fix)
 
@@ -48,7 +46,7 @@ Per the area skills' Guidance sections — **standing position is deny until the
 
 ## Decisions (2026-11-30, user)
 
-- **SO — `ESCALATE — cleared by user decision`.** Delegation granted, explicitly scoped: the unattended standing authority covers **issuance + staging only** (certbot-in-Lambda, DNS-01 via Route 53, LE; expiry-triggered via a DynamoDB TTL record; deterministic — no agentic logic). **Install/deploy is always manual and user-triggered** (`bin/renew-tls.sh`, sudo prompt at the deploy step) — the user is fine with that and it is the "logical last step".
+- **SO — `ESCALATE — cleared by user decision`.** Delegation granted, explicitly scoped: the unattended standing authority covers **issuance + staging only** (certbot-in-Lambda, DNS-01 via Route 53, LE; expiry-triggered via a DynamoDB TTL record; deterministic — no agentic logic). **Install/deploy is always manual and user-triggered** (now: download bundle however chosen → copy into `certs/` → restart service; formerly the retired `bin/renew-tls.sh` with its sudo prompt at the deploy step) — the user is fine with that and it is the "logical last step".
   - **Minimum-authority + audit facts (user-stated, 2026-11-30; route agreed: describe now, verify later):**
     - **Trigger surface:** DynamoDB TTL expiry (deterministic) **plus** human invoke via the user's SSO role (manual re-issue). No other known paths (user-stated).
     - **S3:** the Lambda writes the bundle prefix; the user reads. Scoped, no wildcards (user-stated; live verification deferred).
@@ -60,13 +58,18 @@ Per the area skills' Guidance sections — **standing position is deny until the
 
 ## Advisory (High) — mitigation or user decision needed; not gating
 
-Open per run 2 (mitigate-or-accept walk pending): **NE ×3** — open :443 listener with no auth stated (CWE-306, `conf.d/default.conf` + README); credential-bearing Open WebUI `/api/` on the public endpoint (CWE-923); `/ollama/` exposure in `orig.conf` (CWE-923 — pre-change reference config, not live; `default.conf` is live-mounted). Run 1's CP CWE-367 (no-lock renewal) did not re-fire in run 2 and is moot with the script retired; run 1's SE High (credential lifetime) did not re-fire in run 2 (material deleted — run 3 evaluates the rewritten README, which no longer describes any host-side fetch path or `.env`).
+Per **run 3** (mitigate-or-accept walk in progress): **NE ×2** —
+
+- **NE-1 (CWE-306, open :443 host listener, no auth/trust boundary stated) — accepted + documented (2026-11-30).** User decision: accept the public exposure; protection = Open WebUI account auth (registration closed — user-asserted this session, not live-verified). Recorded in `nginx-local/README.md` new `## Trust boundary` section (single-user stack, edge auth = OWUI accounts, intentional internet reachability). Advisory closed as accepted.
+- **NE-2 (CWE-923, credential-bearing Open WebUI on the public hostname `dj7900-local.darrenjeppson.com`, no scoping stated) — accepted + documented (2026-11-30).** User decision: accept the public exposure; no IP/origin restriction applied — recorded explicitly in the README `## Trust boundary` note (single-user stack; exposure = OWUI login). Advisory closed as accepted. **Walk complete: both NE Highs accepted + documented.**
+
+Run 2's third NE High (`/ollama/` in `conf.d/orig.conf`) did **not** re-fire in run 3 — the run-3 record stands as reported; the item is recorded here for the walk in case the user wants it covered anyway (reference config, not live).
 
 ## Open decisions / next phases
 
 1. ~~User guidance on the two Criticals~~ — **landed 2026-11-30** (see Decisions).
 1. **SO: facts recorded** (user-stated, 2026-11-30 — see Decisions). **Deferred by user instruction:** live verification of the Lambda role scope + S3 bucket policy in a **future session** — needs a human SSO profile (mgmt account; the `ai-agent` profile cannot see it), so **prior explicit user approval** per the posture baseline. Optional, not gating: enable CloudTrail or S3 access logging for an API-level trail (CloudWatch already covers the function side).
-1. Run 2 completed 2026-11-30 (see `## Security Review` above). The tree changed since (`bin/renew-tls.sh` + `.env` pair deleted; README rewritten to the manual flow) → a **fresh, complete run (run 3) over the post-change tree** is the valid closing run. **Before run 3:** the README/`.env` update described above is done — launch run 3 **after this batch is committed** so the run binds to a committed tree. Expect `ESCALATE — cleared` (the SO item re-fires while the unattended issuer is documented; the delegation is on record) — a plain `PASS` is unreachable while that material stands.
+1. ~~Run 3~~ — **completed 2026-11-30** over the committed post-change tree @ `e4526cf` (see `## Security Review`): SE none, CP none, NE ×2 High, SO ×1 Critical → **`ESCALATE — cleared by user decision (2026-11-30)`** (delegation on record; a plain `PASS` is unreachable while the unattended issuer is documented). This is the valid closing run.
 1. Cross-check [handoff-tls-renewal.md](handoff-tls-renewal.md) — its trial run is now **moot** (user deployed manually 2026-11-30; OWUI serving a valid cert; `certs/pending/` removed). **Confirmed 2026-11-30:** the live :443 cert is Let's Encrypt, notAfter **2026-12-16 04:31 UTC** — it is the staged bundle. **Digest decision pending:** the handoff is now largely stale (script, `.env` keys, expired-cert narrative all moot); removal is gated by the sec-review exit gate per the lifecycle skill.
 
 ## Suggested skills for next session
@@ -78,5 +81,5 @@ Open per run 2 (mitigate-or-accept walk pending): **NE ×3** — open :443 liste
 ## Resume checklist
 
 1. Re-read the `## Security Review` section (findings record) and `## Decisions (2026-11-30)` (clearances + scope).
-1. Next work items: **run 3** (all 4 areas, over the post-change tree — launch after the current uncommitted batch is committed) → walk the **NE High advisories (3)** one at a time for mitigate-or-accept. Expect run 3's result to read `ESCALATE — cleared` (the SO item re-fires as long as the unattended issuer is documented; the delegation is on record) — a plain `PASS` is unreachable while that material stands.
+1. Next work items: **NE walk complete (2026-11-30 — both Highs accepted + documented; README `## Trust boundary`)**. Commit this batch (INDEX + handoff + README), then the digest decision on [handoff-tls-renewal.md](handoff-tls-renewal.md) (sec-review exit gate applies on removal, waivable by the user).
 1. Check [handoff-tls-renewal.md](handoff-tls-renewal.md) for pipeline state (trial run still pending; staged bundle expires **2026-12-16**).
