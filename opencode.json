@@ -1,0 +1,22 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "providers": {
+    "amazon-bedrock": {
+      "name": "Amazon Bedrock",
+      "settings": {
+        "profile": "ai-agent",
+        "region": "us-west-2"
+      },
+      "models": {
+        "zai.glm-5": {
+          "name": "GLM-5",
+          "package": "@opencode/ai/providers/amazon-bedrock/mantle/chat",
+          "limit": {
+            "context": 200000,
+            "output": 128000
+          }
+        }
+      }
+    }
+  }
+}

@@ -12,6 +12,16 @@
             "Resource": [
                 "arn:aws:bedrock:us-west-2::foundation-model/zai.glm-5"
             ]
+        },
+        {
+            "Sid": "MantleInvokeGLM5DefaultProject",
+            "Effect": "Allow",
+            "Action": [
+                "bedrock-mantle:CreateInference"
+            ],
+            "Resource": [
+                "arn:aws:bedrock-mantle:us-west-2:741297776185:project/default"
+            ]
         }
     ]
 }
