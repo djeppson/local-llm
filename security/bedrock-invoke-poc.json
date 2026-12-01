@@ -11,7 +11,9 @@
             ],
             "Resource": [
                 "arn:aws:bedrock:us-west-2::foundation-model/*",
-                "arn:aws:bedrock:us-west-2:741297776185:inference-profile/*"
+                "arn:aws:bedrock:us-west-2:741297776185:inference-profile/*",
+                "arn:aws:bedrock:us-east-1::foundation-model/zai.glm-5.3",
+                "arn:aws:bedrock:us-east-2::foundation-model/zai.glm-5.3"
             ]
         },
         {
