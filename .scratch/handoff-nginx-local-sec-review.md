@@ -32,7 +32,12 @@ Per the area skills' Guidance sections — **standing position is deny until the
 
 ## Decisions (2026-11-30, user)
 
-- **SO — `ESCALATE — cleared by user decision`.** Delegation granted, explicitly scoped: the unattended standing authority covers **issuance + staging only** (certbot-in-Lambda, DNS-01 via Route 53, LE; expiry-triggered via a DynamoDB TTL record; deterministic — no agentic logic). **Install/deploy is always manual and user-triggered** (`bin/renew-tls.sh`, sudo prompt at the deploy step) — the user is fine with that and it is the "logical last step". Remaining SO scope: pin the minimum-authority terms (trigger surface, S3 bucket policy, Lambda role scope) + audit trail — needs mgmt-account AWS-side facts; see Open decisions.
+- **SO — `ESCALATE — cleared by user decision`.** Delegation granted, explicitly scoped: the unattended standing authority covers **issuance + staging only** (certbot-in-Lambda, DNS-01 via Route 53, LE; expiry-triggered via a DynamoDB TTL record; deterministic — no agentic logic). **Install/deploy is always manual and user-triggered** (`bin/renew-tls.sh`, sudo prompt at the deploy step) — the user is fine with that and it is the "logical last step".
+  - **Minimum-authority + audit facts (user-stated, 2026-11-30; route agreed: describe now, verify later):**
+    - **Trigger surface:** DynamoDB TTL expiry (deterministic) **plus** human invoke via the user's SSO role (manual re-issue). No other known paths (user-stated).
+    - **S3:** the Lambda writes the bundle prefix; the user reads. Scoped, no wildcards (user-stated; live verification deferred).
+    - **Lambda role:** the Lambda issues certs for **a number of the user's personal domains** — the standing authority is **multi-domain**, not just `dj7900-local` (delegation covers this as stated). Role "pretty well locked down" (user-stated) — **live verification deferred to a future session per user instruction (2026-11-30), not now**; verify priorities: role scope, then bucket policy.
+    - **Audit trail:** CloudWatch logs only (every Lambda invocation + certbot output). No CloudTrail / S3 access logging (user-stated). A central API-level trail (CloudTrail or S3 access logs) is an open optional enhancement — not gating.
 - **CP — `ESCALATE — cleared by user decision`.** `run.sh` was the user's personal reference (how to use podman). Decision: **retire the script** — file deleted. The invocation is preserved as a reference example in `nginx-local/README.md` (§ "Running the container directly (reference)") in **quoted form** (`"$PWD"`) with a note that the unquoted original was the CWE-78 finding — the vulnerable pattern is not re-embedded in tracked docs. The systemd unit + `podman-compose.yml` remain the single deployment path.
 
 ## Advisory (High) — mitigation or user decision needed; not gating
@@ -42,7 +47,7 @@ The four High findings above (SE credential lifetime; NE open :443 endpoint; NE 
 ## Open decisions / next phases
 
 1. ~~User guidance on the two Criticals~~ — **landed 2026-11-30** (see Decisions).
-2. **SO remaining: pin minimum authority + audit trail.** Facts needed from the mgmt-account side: who/what can trigger re-issuance (DynamoDB TTL-record deletion → Lambda — the trigger surface), the S3 bucket policy on `certbot-{mgmt}-us-east-1/dj7900-local.darrenjeppson.com/`, the Lambda execution-role scope (Route 53 / S3 / DynamoDB), and which audit trail exists (CloudTrail on mgmt, S3 access logs, CloudWatch). Two routes: user describes the setup → record as intended spec (unverified), or agent verifies against the live config — **using a human SSO profile needs prior explicit user approval** per the posture baseline (the pipeline lives in the mgmt account; the `ai-agent` profile is `ai`-account scoped and cannot see it).
+2. **SO: facts recorded** (user-stated, 2026-11-30 — see Decisions). **Deferred by user instruction:** live verification of the Lambda role scope + S3 bucket policy in a **future session** — needs a human SSO profile (mgmt account; the `ai-agent` profile cannot see it), so **prior explicit user approval** per the posture baseline. Optional, not gating: enable CloudTrail or S3 access logging for an API-level trail (CloudWatch already covers the function side).
 3. CP remediation is **applied** (`run.sh` deleted 2026-11-30; README reference example added). After the SO facts land (or are explicitly waived): a **fresh, complete sec-review** — an interrupted or superseded run is never a resume point; only a complete 4-area run passes.
 4. Cross-check [handoff-tls-renewal.md](handoff-tls-renewal.md) — its trial run (still pending: 3 blank AWS keys in `.env`) + staged-bundle expiry (2026-12-16) interact with the SO facts above.
 
@@ -55,5 +60,5 @@ The four High findings above (SE credential lifetime; NE open :443 endpoint; NE 
 ## Resume checklist
 
 1. Re-read the `## Security Review` section (findings record) and `## Decisions (2026-11-30)` (clearances + scope).
-2. Next work item: SO minimum-authority + audit-trail facts (Open decisions #2) — decide the route: user describes the setup vs. SSO-verified against the live config (SSO use needs explicit approval first).
+2. Next work item: **fresh, complete sec-review** (all 4 areas, over the updated tree — `run.sh` gone, README example added). The 2 Criticals are resolved; the 4 High advisories each need a mitigation-or-accept user decision during the fresh run.
 3. Check [handoff-tls-renewal.md](handoff-tls-renewal.md) for pipeline state (trial run still pending; staged bundle expires **2026-12-16**).
