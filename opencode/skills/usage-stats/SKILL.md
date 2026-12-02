@@ -28,7 +28,7 @@ opencode stats --days 30 --cost --models --json   # machine-readable window for 
 | `--limit N`                       | Rows shown in detailed sections                                                                                                                                                       |
 | `--json`                          | Single JSON aggregate; stable shape for scripting                                                                                                                                     |
 
-Flags combine freely. Windows are the only time controls — there is no monthly grouping or embedded time series.
+Flags combine freely. Windows (`--days` / `--year` / `--all`) are the aggregate time controls, and `--json` embeds a per-day `activity` series (`{date, steps}`) for trends. No monthly grouping; `activity` carries step counts only — for per-day cost, see the escape hatch below.
 
 ## Metrics to derive
 
@@ -39,6 +39,18 @@ From the `--json` shape (`tokens` block at top level; per model under `models[]`
 - **Cost per model** = `models[].cost` — recorded USD; no rate math needed.
 - **Burn rate ($/mo)** = window `cost` ÷ window days × 30 — derive from `--days 30` and cross-check with `--days 90`.
 - **Variant rows:** `models[]` can list one model across several rows (per variant, some zero-token). Sum rows sharing (providerID, base model id) before computing any per-model metric.
+
+## Per-day cost / monthly grouping (escape hatch)
+
+`stats` has no per-day cost or monthly buckets, but the same local store it reads does: `~/.local/share/opencode/opencode.db`, table `session_v2` (live), with per-session `cost`, `tokens_*`, `time_created` (epoch ms). Sums verified against `stats` on 2026-12-01 ($14.85 ≈ $14.81 / 30d; $40.27 ≈ $40.23 lifetime).
+
+```sh
+DB=~/.local/share/opencode/opencode.db
+sqlite3 "$DB" "SELECT date(time_created/1000,'unixepoch','localtime') d, round(sum(cost),2) cost
+  FROM session_v2
+  WHERE time_created >= strftime('%s','now','-30 days')*1000
+  GROUP BY d ORDER BY d DESC;"
+```
 
 ## Caveats — do not misread the data
 
