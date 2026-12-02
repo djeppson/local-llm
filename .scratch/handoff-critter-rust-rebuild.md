@@ -1,73 +1,44 @@
 # Handoff — Critters: 2006 Java sim rebuilt in Rust
 
 - **Date:** 2026-12-01
-- **Status:** decisions locked; implementation not started (no repo yet)
-- **Grill session:** `grill-me` — all major branches resolved (Q1–Q6 below)
+- **Status:** repo scaffolded at `~/projects/critter` (commit 1 proposed, pending user review); next session = **planning session** (grill over SPEC), then engine build
+- **Durable state:** decisions, fidelity contract, architecture, test plan, and phase plan now live in the repo — **`~/projects/critter/critter-core/SPEC.md`** (read this first) + `README.md` + workspace `Cargo.toml`/`Cargo.lock`. This file is session-scoped: state, the roster discrepancy, and context for the planning session.
 
 ## What this is
 
-Rebuild the CS2270 "Critters" multi-agent simulation (Stuart Reges, UCSD, ~2000–2006) in Rust. Source of truth is the original zip: **`/home/jeppson/Downloads/Critter.zip`** (48 files). Key contents:
+Rebuild the CS2270 "Critters" multi-agent simulation (Stuart Reges, UCSD, ~2006) in Rust: a grid of warring critter species that hop, turn, and eat each other, with a live per-species score. Source of truth: **`/home/jeppson/Downloads/Critter.zip`** — `Critter.java` (interface), `CritterWorld.java` (engine `CritterModel` + Swing UI), 14 critter classes.
 
-- `Critter.java` — the interface: `getChar()`, `getName()`, `getColor()`, `getMove(front, back, right, left) -> HOP|LEFT|RIGHT|EAT`; constants `WALL/EMPTY/SAME/OTHER`.
-- `CritterWorld.java` — contains `main`, `CritterModel` (grid, shuffle-order turns, eating/infection, rankings — the engine), `CritterPanel` + `LeaderBoard` + `CritterFrame` (Swing UI). No separate `CritterModel.java` file.
-- 13 critter classes (all to be ported): `RandomWalk`, `Rover`, `AgressiveRover`, `Walleye`, `Landmine`, `LandmineBS`, `KillerRabbit`, `AdvTracker`, `TrackingRover`, `bsRover`, `BrettShouseBerriesHoney`, `DarrenJeppson`, `CopyOfDarrenJeppson` (a.k.a. **"AlterEgo"** — distinct variant: `randomTurn=6`, char `'A'`, name "AlterEgo").
-- Critters are **stateful** (per-instance `energy`, `age`, `moves` counters) and use unseeded `Math.random()` inside `getMove`.
+## Big picture (canonical text is in the repo SPEC)
 
-## Locked decisions (user-confirmed)
+Faithful engine core + modern shell. `critter-core` holds the engine — grid (100×50), shuffled-turn loop, sense→decide→act, **fresh-instance infection**, per-species scoring, one engine-owned seeded master RNG — plus all 14 critter species (each a type implementing an object-safe `Critter` trait) and the L1/L2 tests. `critter-tui` holds the `critter` binary: `run` (headless batch → leaderboard) and `tui` (ratatui live grid + leaderboard; keys `a`/`s`/`d`/`f`/`q`). Fidelity contract = SPEC clauses 1–8; the **only** deliberate delta is seedability (the 2006 original was unseeded `Math.random()`).
 
-| # | Decision |
-|---|---|
-| 1 | **Scope: option B** — faithful engine core, modernized shell. Not a 1:1 port, not a re-imagining. |
-| 2 | **Roster: all 13** critters ported, state included. |
-| 3 | **Shell: headless CLI (first-class) + ratatui TUI.** Web explicitly deferred ("maybe-later") — chosen on time-to-playable + no new network surface. |
-| 4 | **Repo: new repo `critter` at `~/projects/critter`**, cargo **workspace** (user wants to learn scalable-project mechanics): `critter-core` (engine + critters + tests), `critter-tui` (front-end). `critter-web` only if/when it happens. |
-| 5 | **Fidelity contract 1–8** (below) — user: "I like the contract and don't want to add new features." Energy is *not* an engine concept; it exists only inside individual critters (invented by `DarrenJeppson` in 2006). |
-| 6 | **Test plan: L1 + L2** (below). L3 (Java diff via JRE) is a diagnostic-only option, not committed. |
+## Decisions locked (record — canonical text in the repo)
 
-### Fidelity contract (the "faithful core" spec)
+Locked over grill sessions 1–2 (2026-12-01): scope (option B — faithful core, modern shell), roster (all critters in the source), shell (headless CLI + ratatui TUI; web explicitly deferred), repo shape (cargo workspace, user wants to learn scalable-project mechanics), fidelity contract 1–8, test plan L1+L2 (L3 diagnostic-only, not committed), edition 2024 / no MSRV pin, minimal deps (`critter-core`: `rand` only; `critter-tui`: `ratatui`+`crossterm`+`clap` v4), CLI surface (`run`/`tui` subcommands, shared `--seed`/`--width`/`--height`/`--roster`; no `--replay` yet), TUI keys, spec location (`critter-core/SPEC.md`, normative, numbered clauses; tests cite them), quality gates (`cargo fmt`/`clippy`/`test`, `mdformat --wrap no`), and Propose-and-Review commits (agent edits, user reviews diff and commits).
 
-1. **Grid & spawn** — 100×50 grid; critters spawn at random free cells, random initial facing.
-2. **Turn order** — every turn, *all* critters are shuffled and act in that order (a real rule, a fidelity point).
-3. **Neighbor sense** — front/back/right/left reported as `WALL` / `EMPTY` / `SAME` / `OTHER`; `SAME` = same species.
-4. **HOP** — forward, only if forward cell empty; otherwise the move is ignored.
-5. **EAT** — only if forward is `OTHER`; victim's cell is **infected** with a **fresh instance of the eater's species with brand-new instance state** (counters/energy reset — this is load-bearing for `BrettShouseBerriesHoney`, `DarrenJeppson`).
-6. **Subtle ordering rule** — a critter infected *earlier in the same turn* has its later shuffle slot **skipped** (explicit comment exists in the 2006 Java; preserve it).
-7. **Scoring** — per-species score, init = spawn count, +1 on infect, −1 on being infected; leaderboard sorted each turn.
-8. **Deliberate delta: seedability** — original is not reproducible (`Math.random()`); the Rust engine takes a seed, per-critter RNG streams, single-threaded, fully deterministic. This is the *only* intentional non-faithfulness.
+## Roster discrepancy found (2026-12-01) — resolved as "port all 14"
 
-### Test plan
+The original lock said **13** critters; the zip actually contains **14** distinct classes. `bsLandmine` and `LandmineBS` are **distinct** (diff-verified: on the fallthrough branch `bsLandmine` returns `EAT`, `LandmineBS` returns invalid `-1` = no-op) — and the 2006 default roster (`CritterWorld.main`) instantiates **`bsLandmine`**. The original handoff counted 13 including `LandmineBS` and missed `bsLandmine`. Resolution (flagged to user, no objection): **port all 14** — the lock's intent was "all critters in the source." Repo SPEC already says 14.
 
-- **L1 — `critter-core` unit tests:** movement rules (HOP blocked by wall/occupant; LEFT/RIGHT), EAT/infection (assert **fresh** instance state, not copied), rule-6 skip, scoring, and every-turn invariants: total critter count constant, score sum constant, nothing off-grid.
-- **L2 — golden replay tests:** fixed seed + fixed roster, N turns, snapshot grid + leaderboard at checkpoints; commit as fixtures. Doubles as future `--replay` feature.
-- **L3 — (optional, diagnostic only)** patch 2006 Java with seeded RNG, run both engines at same seed, assert cell-by-cell. Requires JRE + touching the 2006 source. Only if something looks off.
+## Progress
 
-## Still open (next session — quick grill)
+- [x] Sessions 1–2 (2026-12-01): grills complete; all decisions locked.
+- [x] Scaffold: `~/projects/critter` git repo on `main` — workspace + 2 crate skeletons (compile clean, gates green) + `critter-core/SPEC.md` + `README.md`. **Commit 1 proposed; user to review diff and commit.**
+- [ ] **Planning session (next):** user reviews SPEC with an agent; grill over engine design (`World`/`Critter` trait shape, RNG stream topology, species modules); then build.
+- [ ] Engine per SPEC clauses 1–8 + L1 tests.
+- [ ] Port all 14 critters (stateless first: `RandomWalk`, `Rover`, `Landmine`; stateful last: `BrettShouseBerriesHoney`, `DarrenJeppson`, `CopyOfDarrenJeppson` — they exercise infection-reset hardest).
+- [ ] L2 golden replay fixtures.
+- [ ] `critter-tui`: `run` subcommand, then `tui` — first playable moment.
 
-- Rust edition / MSRV (recommend current stable; no special MSRV).
-- Dependencies: `ratatui` + `crossterm` (TUI), `clap` (CLI), `rand` (RNG) — confirm with user; keep `critter-core` dependency-light (only `rand` + `thiserror`?).
-- CLI flag surface: at minimum `--seed`, `--turns`, roster selection, grid size defaulting to 100×50.
-- TUI control scheme (start/stop/step/speed keys — mirror the 2006 start/stop/step/speed-slider semantics).
-- Where the contract lives in the new repo: propose `critter-core/SPEC.md` (or `docs/fidelity.md`) as the normative spec that tests reference.
-- Quality gates per global AGENTS.md: `cargo fmt`, `cargo clippy` (no new warnings), `cargo test`; `mdformat --wrap no` for Markdown.
-- Repo init: fresh git repo on `main`, no history; commit in small reviewable chunks (Propose-and-Review policy applies — user commits).
+## Resuming any session
 
-## Suggested skills for the next agent
+1. This file + `.scratch/INDEX.md`.
+1. `~/projects/critter/critter-core/SPEC.md` — canonical spec, architecture, phases.
+1. `git -C ~/projects/critter log` — what actually landed.
+1. Original source: `unzip -p ~/Downloads/Critter.zip Critter/<File>.java` (read-only; key engine file is `CritterWorld.java`).
 
-- **handoff-lifecycle** — state bookkeeping; this handoff is `new` in `INDEX.md`; on digestion the sec-review exit gate applies (low-risk: local single-user Rust project, no credentials/network surface expected — but the *TUI/CLI* is "notes turned into things a machine will execute," so run the gate or get an explicit waiver).
-- **grill-me** — for the open questions above (one question at a time).
-- **diagnose** — if a ported critter's behavior diverges from the 2006 one during porting (reproduce → minimise → hypothesise → fix → regression-test).
-- **sec-review** — only at digestion; advisory baseline expected.
+## Skills
 
-## Suggested next-session sequence
-
-1. Quick grill: open questions (edition, deps, CLI flags, TUI controls, SPEC location).
-2. Scaffold workspace at `~/projects/critter` (git init, `Cargo.toml` workspace, `critter-core`, `critter-tui`), write `SPEC.md` from the contract above.
-3. Implement engine per contract 1–8 in `critter-core` with L1 tests as it goes.
-4. Port critters one at a time (start with stateless `Rover`, `RandomWalk`, `Landmine`; end with `BrettShouseBerriesHoney` / `DarrenJeppson` / `AlterEgo` which exercise infection-reset semantics hardest).
-5. Golden replay fixtures (L2) once all 13 are in.
-6. TUI shell in `critter-tui` — first "playing" moment.
-
-## Reference
-
-- Original: `/home/jeppson/Downloads/Critter.zip` (read via `unzip -p <zip> Critter/<File>.java`).
-- Resuming any session: check `.scratch/INDEX.md` first (per repo rules).
+- **grill-me** — the planning session.
+- **diagnose** — if a ported critter's behavior diverges from the 2006 one (reproduce → minimise → hypothesise → fix → regression-test).
+- **handoff-lifecycle / sec-review** — at digestion: the TUI/CLI is "notes turned into things a machine will execute," so run the exit gate or get an explicit waiver (low-risk: local single-user Rust project, no credentials/network surface expected).
