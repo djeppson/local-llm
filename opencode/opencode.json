@@ -116,20 +116,14 @@
             "context": 64000
           },
           "settings": {
-            "max_completion_tokens": 16384,
-            "reasoningEffort": "medium",
-            "body": {
-              "options": {
-                "num_ctx": 64000
-              }
-            }
+            "max_completion_tokens": 16384
           },
           "capabilities": {
             "reasoning": {
               "supported": true,
               "effort": [
                 "low",
-                "medium",
+                "high",
                 "xhigh"
               ]
             }
