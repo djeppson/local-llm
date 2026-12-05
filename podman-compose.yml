@@ -31,7 +31,7 @@ services:
     container_name: ollama
     # One patch ahead of the retiring host binary (0.40.18); P1 verification
     # battery covers the delta.
-    image: docker.io/ollama/ollama:0.40.19-rocm
+    image: docker.io/ollama/ollama:0.40.22-rc0-rocm
     restart: always
     # Runs as the image default (root): under rootless that maps to host uid 1000,
     # which owns the bind-mounted store (chown -R'd from ollama/957 on 2026-12-05).
