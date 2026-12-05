@@ -33,13 +33,18 @@ services:
     # battery covers the delta.
     image: docker.io/ollama/ollama:0.40.19-rocm
     restart: always
-    # Runs as host `ollama` user (uid 957): the store stays owned by that user —
-    # zero host mutation, trivial rollback (Q2).
-    user: "957:957"
+    # Runs as the image default (root): under rootless that maps to host uid 1000,
+    # which owns the bind-mounted store (chown -R'd from ollama/957 on 2026-12-05).
+    # The Q2 alternative (container uid 957 = host uid 100956 under subuids) cannot
+    # write the store at all — proven by DAC test; see handoff "P1 failure".
     # Loopback-only by design (docs/ollama.md gotcha: never expose to the LAN).
     ports:
       - "127.0.0.1:11434:11434"
     environment:
+      # The image bakes in ENV OLLAMA_MODELS=/root/.ollama/models, which WINS over
+      # OLLAMA_HOME (verified 2026-12-05: first cutover attempt silently used an
+      # empty in-layer store and re-downloaded the model). Set the real knob here.
+      - OLLAMA_MODELS=/var/lib/ollama/.ollama/models
       - OLLAMA_HOME=/var/lib/ollama/.ollama
       - HIP_VISIBLE_DEVICES=0
       - OLLAMA_KV_CACHE_TYPE=q4_0

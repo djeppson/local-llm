@@ -1,6 +1,10 @@
 # Handoff: Ollama → Podman Container
 
-**Created:** 2026-12-04 · **State:** **P0 complete** (2026-12-05) — compose service in place, both gates pass (`podman compose config`, `yamllint` via `.venv/bin/yamllint`). Next: **P1 cutover (human-executed) + verification battery** → P2 unit retirement + doc fixes. ⚠️ The compose file is live: `podman compose up -d` would now also try to start `ollama` → if the stack restarts before P1, the container will hit a port conflict with the still-running system unit (127.0.0.1:11434) and fail to start.
+**Created:** 2026-12-04 · **State:** **P1 COMPLETE 2026-12-05 — battery fully green.** Cutover done: unit stopped (enabled until P2), store chowned to 1000, container serving 0.40.19 from the real store (8 models), GPU offload confirmed (gfx1100, 46.9 t/s), resilience restart verified. Next: **P2** — user runs `sudo systemctl disable ollama`; agent does doc fixes (`docs/ollama.md`, repo `AGENTS.md` redirect map, `README.md`).
+
+## P1 — second root cause + fix (2026-12-05)
+
+First successful-looking state was an **illusion**: the official image bakes in `ENV OLLAMA_MODELS=/root/.ollama/models`, which **wins over `OLLAMA_HOME`** (which never appeared in the server's env map). Symptoms: startup log `total blobs: 0`, fresh identity key at `/root/.ollama`, first ping 404, then a 17.7 GB **in-layer re-download** (~07:33) that the client served from — ephemeral, gone on container recreate. **Fix:** compose now sets `OLLAMA_MODELS=/var/lib/ollama/.ollama/models` (plus `OLLAMA_HOME`); after `--force-recreate`, startup log shows `total blobs: 46` and `/api/tags` lists all 8 store models. Lesson recorded: for this image line, `OLLAMA_MODELS` is the store knob; verify against the startup env map, not the compose file.
 
 ## Goal
 
@@ -21,20 +25,37 @@ Move the Ollama server from its systemd **system** unit (native binary) into the
 
 ## Decisions
 
-| #   | Decision                                                                                                                                                                                                                                                                                                                                                                                                                | Rationale                                                               |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Q1  | **Bind-mount the existing store** — mount `/var/lib/ollama/.ollama` into the container. No re-download, the 64 GB store stays in place, single source of truth. Ownership/identity handled in Q2.                                                                                                                                                                                                                       | User confirmed 2026-12-04 ("agree, bind-mount existing").               |
-| Q2  | **Run the container as host uid 957** (`user: "957:957"`). Store ownership untouched (zero host churn on 64 GB), symmetric with today's "ollama user is the identity" model, rollback = just re-enable the system unit. With the same-path mount + `OLLAMA_HOME=/var/lib/ollama/.ollama`, the store is writable by its owner. Note: official image defaults to root; non-root is supported — P1 verification covers it. | User chose (a) 2026-12-04.                                              |
-| Q3  | **Pin `docker.io/ollama/ollama:0.40.19-rocm`** — one patch newer than the host binary (0.40.18). Cutover and the patch bump land together; the P1 verification battery covers the delta.                                                                                                                                                                                                                                | User chose 0.40.19 2026-12-04 (over the 0.40.18-parity recommendation). |
-| Q4  | **Bridge network + `127.0.0.1:11434:11434` publish** (searxng pattern). Loopback-only posture preserved; open-webui (host-net) still reaches it via `localhost:11434`; future bridge containers (opencode service) get service-DNS `ollama:11434` — also resolves the opencode handoff's open network question in favor of bridge.                                                                                      | User confirmed 2026-12-04.                                              |
-| Q5  | **Standard ROCm container set:** `devices: [/dev/kfd, /dev/dri]`, `security_opt: seccomp=unconfined` (Ollama's documented requirement — amdgpu ioctls blocked by the default profile), `shm_size: 16g`. The **seccomp exception is a deliberate posture change** — recorded here for the sec-review gate; standard practice for ROCm containers.                                                                        | User confirmed 2026-12-04.                                              |
-| Q6  | **Cutover/rollback:** after P1 verification passes, `systemctl disable --now ollama` — unit file stays on disk, rollback = `sudo systemctl enable --now ollama` (store shared + ownership untouched). Keep `/usr/local/bin/ollama` as a thin API client. Repo `ollama.service` symlink stays valid; its AGENTS.md redirect-map entry gets a "retired/disabled" note in P2.                                              | User confirmed 2026-12-04.                                              |
-| Q7  | **All five live-unit env vars verbatim:** `HIP_VISIBLE_DEVICES=0`, `OLLAMA_KV_CACHE_TYPE=q4_0`, `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_CONTEXT_LENGTH=96000`, `OLLAMA_KEEP_ALIVE=30m`. User confirmed the doc's 64000 is stale — corrected in P2.                                                                                                                                                                          | User confirmed 2026-12-04 ("yes all five and the readme is stale").     |
-| Q8  | **Execute this handoff first**; resume `handoff-opencode-container.md` (pending at its Q5) afterwards. Ollama is the smaller, lower-risk change and stabilizes the inference endpoint the agent platform depends on.                                                                                                                                                                                                    | User confirmed 2026-12-04.                                              |
+| #   | Decision                                                                                                                                                                                                                                                                                                                                                                   | Rationale                                                               |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Q1  | **Bind-mount the existing store** — mount `/var/lib/ollama/.ollama` into the container. No re-download, the 64 GB store stays in place, single source of truth. Ownership/identity handled in Q2.                                                                                                                                                                          | User confirmed 2026-12-04 ("agree, bind-mount existing").               |
+| Q2  | **SUPERSEDED 2026-12-05** — "Run the container as host uid 957" was invalid under rootless subuid mapping (container uid 957 = host uid 100956; store unowned ⇒ unwritable, proven by DAC test). See **Q2 revision** section: pick A (chown 1000 + image-default root) or B (chown 100957 + keep `user: "957:957"`).                                                       | Chose (a) 2026-12-04; design defect found in P1 2026-12-05.             |
+| Q3  | **Pin `docker.io/ollama/ollama:0.40.19-rocm`** — one patch newer than the host binary (0.40.18). Cutover and the patch bump land together; the P1 verification battery covers the delta.                                                                                                                                                                                   | User chose 0.40.19 2026-12-04 (over the 0.40.18-parity recommendation). |
+| Q4  | **Bridge network + `127.0.0.1:11434:11434` publish** (searxng pattern). Loopback-only posture preserved; open-webui (host-net) still reaches it via `localhost:11434`; future bridge containers (opencode service) get service-DNS `ollama:11434` — also resolves the opencode handoff's open network question in favor of bridge.                                         | User confirmed 2026-12-04.                                              |
+| Q5  | **Standard ROCm container set:** `devices: [/dev/kfd, /dev/dri]`, `security_opt: seccomp=unconfined` (Ollama's documented requirement — amdgpu ioctls blocked by the default profile), `shm_size: 16g`. The **seccomp exception is a deliberate posture change** — recorded here for the sec-review gate; standard practice for ROCm containers.                           | User confirmed 2026-12-04.                                              |
+| Q6  | **Cutover/rollback:** after P1 verification passes, `systemctl disable --now ollama` — unit file stays on disk, rollback = `sudo systemctl enable --now ollama` (store shared + ownership untouched). Keep `/usr/local/bin/ollama` as a thin API client. Repo `ollama.service` symlink stays valid; its AGENTS.md redirect-map entry gets a "retired/disabled" note in P2. | User confirmed 2026-12-04.                                              |
+| Q7  | **All five live-unit env vars verbatim:** `HIP_VISIBLE_DEVICES=0`, `OLLAMA_KV_CACHE_TYPE=q4_0`, `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_CONTEXT_LENGTH=96000`, `OLLAMA_KEEP_ALIVE=30m`. User confirmed the doc's 64000 is stale — corrected in P2.                                                                                                                             | User confirmed 2026-12-04 ("yes all five and the readme is stale").     |
+| Q8  | **Execute this handoff first**; resume `handoff-opencode-container.md` (pending at its Q5) afterwards. Ollama is the smaller, lower-risk change and stabilizes the inference endpoint the agent platform depends on.                                                                                                                                                       | User confirmed 2026-12-04.                                              |
+
+## P1 failure — root cause (2026-12-05)
+
+Container `Exited (1)` immediately on startup during the cutover attempt; logs were lost (user commented out the service → next `podman compose up -d` removed the now-unlisted container). Reproduced the DAC question directly with throwaway `podman run` against the same mount:
+
+- `jeppson:100000:65536` (subuid table) ⇒ **container uid N ↔ host uid 99999+N**. Container uid 957 = host uid **100956**, not host 957.
+- Store files (host uid 957) are **unmapped** in the rootless namespace ⇒ appear in-container as `65534:65534`.
+- Proven: `--user 957:957` + store mount ⇒ `touch` on store dir → **Permission denied**. Running as **root** (uid 0) in the same setup ⇒ **also Permission denied** (rootless: capabilities are scoped to the file owner's init user namespace; no DAC_OVERRIDE across it).
+- ⇒ Neither Q2-as-designed nor "just run as root" can write the store. The store must be owned by a uid **in the mapped range**, with the container process running as that same uid.
+
+Also fixed while here: P1's unit is a **user** unit — `systemctl --user restart local-llm`, not `sudo systemctl`.
+
+## Q2 revision (supersedes Q2, **resolved 2026-12-05: Option A**)
+
+- ✅ **Option A (chosen):** `sudo chown -R 1000:1000 /var/lib/ollama/.ollama` (metadata-only) + **dropped `user: "957:957"`** (image default = root = host 1000 under rootless). Simple model: store belongs to the stack owner.
+- Option B (not chosen): chown → 100957 + keep `user: "957:957"`.
+- **Rollback change:** re-enabling the host unit first needs `sudo chown -R 957:957 /var/lib/ollama/.ollama` (seconds, metadata-only), then `sudo systemctl enable --now ollama` + `podman compose stop ollama` to free the port.
 
 ## Open questions
 
-None — grill complete 2026-12-04 (Q1–Q8, see Decisions).
+None — Q1, Q3–Q8 stand; Q2 superseded by the Option A revision above.
 
 ## Implementation phases (post-grill)
 
@@ -75,9 +96,9 @@ None — grill complete 2026-12-04 (Q1–Q8, see Decisions).
 
   Gates before calling P0 done: `yamllint` (repo `.yamllint.yml`), `podman compose config` (validates the service definition without starting anything). The compose file is **live** — nothing changes until the user runs P1.
 
-  ✅ **Done 2026-12-05:** service added (placed between `core` and `open-webui`), both gates pass.
+  ✅ **Done 2026-12-05:** service added (placed between `core` and `open-webui`), both gates pass. **Note:** the landed service differs from this target block — no `user:` line (Q2 revision → Option A) and an added `OLLAMA_MODELS` env (image knob wins over `OLLAMA_HOME`; see "P1 — second root cause"). `podman-compose.yml` on disk is the source of truth.
 
-- **P1 (cutover, human-executed per the platform rule in `handoff-opencode-container.md` Q4):** stop system unit → `sudo systemctl restart local-llm` (brings up the whole stack incl. ollama) → verification battery:
+- **P1 (cutover, human-executed per the platform rule in `handoff-opencode-container.md` Q4):** stop system unit → `systemctl --user restart local-llm` (user unit — brings up the whole stack incl. ollama) → verification battery:
 
   - `podman compose ps` healthy; `curl localhost:11434/api/version` = **0.40.19** (bumped from the host binary's 0.40.18 per Q3)
   - `curl localhost:11434/api/tags` = full model list (64 GB store visible)
@@ -86,7 +107,7 @@ None — grill complete 2026-12-04 (Q1–Q8, see Decisions).
 
 - **P2:** disable the system unit (keep host binary), then doc updates: `docs/ollama.md` (what/how-it-runs, day-2 ops → podman commands, ctx 64000→96000 fix, install-history entry), repo `AGENTS.md` live-redirect map (the `ollama.service` entry → "retired/disabled unit; file kept for rollback"), `README.md` stack-overview line.
 
-- **Rollback path:** re-enable the system unit (store shared and untouched if Q2=(a)).
+- **Rollback path:** per the Q2 revision — `sudo chown -R 957:957 /var/lib/ollama/.ollama` first, then `sudo systemctl enable --now ollama` + `podman compose stop ollama` to free the port.
 
 ## Suggested skills
 

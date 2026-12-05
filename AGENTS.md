@@ -13,7 +13,7 @@ This is a **docs + live-config repo, not a code project.** Nothing builds, there
 Some files in this repo **are** the running system (or the machine-wide agent config). Editing them has immediate or restart-gated live effects:
 
 - `local-llm.service` (symlink) → actually the systemd **user** unit `~/.config/systemd/user/local-llm.service`. Editing it: live user unit; starts `podman compose -f <this repo>/podman-compose.yml up -d` with `WorkingDirectory=<this repo>`.
-- `ollama.service` (symlink) → actually the systemd **system** unit `/etc/systemd/system/`. Editing it: live **system**-scoped unit (Ollama official binary, runs as `ollama` user) — different reload path than the user units.
+- `ollama.service` (symlink) → the systemd **system** unit in `/etc/systemd/system/` — **retired 2026-12-05** (Ollama now runs as the `ollama` service in `podman-compose.yml`; unit disabled, file + host binary kept for rollback). Editing it: inert unless the unit is re-enabled.
 - `nginx-local.service` (symlink) → actually the systemd **system** unit `/etc/systemd/system/`. Editing it: live **system**-scoped unit — different reload path than the user units.
 - `podman-compose.yml` → actually the compose file the `local-llm` unit runs. Editing it: live stack (Open WebUI `:8080`, SearXNG `:8411`); change takes effect on `podman-compose up` / unit restart.
 - `core-config/` → actually bind-mounted as `/etc/searxng/` in the live `searxng-core` container. Editing it: **live SearXNG config, not reference material**.

@@ -35,12 +35,10 @@ These services provide a complete self-hosted local AI productivity solution
 
 ## Service Management
 
-- User Service: `local-llm`
+- User Service: `local-llm` (podman compose stack)
   - Open WebUI: http://localhost:8080
   - SearXNG: http://localhost:8411
-- User Service: `ollama` with GPU acceleration via ROCm
-  - Binds to loopback only (`OLLAMA_HOST=127.0.0.1:11434` in `~/.config/systemd/user/ollama.service`) — not directly reachable over the network
-  - Ollama API: http://localhost:11434
+  - Ollama: http://localhost:11434 — loopback only, GPU acceleration via ROCm (legacy `ollama` system unit disabled 2026-12-05; see [`docs/ollama.md`](./docs/ollama.md))
   - OpenAI-compatible API: http://localhost:11434/v1
   - Available models can be fetched from these endpoints:
     - Ollama tags endpoint: http://localhost:11434/api/tags
