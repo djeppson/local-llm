@@ -35,6 +35,8 @@ systemctl --user restart local-llm
 podman compose restart ollama
 
 # Edit tuning: change the `ollama` service in podman-compose.yml, then
+# NOTE: --force-recreate wipes the container's ephemeral in-layer state
+# (~17.7 GB existed during the P1 cutover); the store is unaffected.
 podman compose up -d --force-recreate ollama
 
 # Loaded models / version
