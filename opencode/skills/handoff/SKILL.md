@@ -8,7 +8,11 @@ Write a handoff document summarising the current conversation so a fresh agent c
 
 Include a "suggested skills" section in the document, naming which skills the next agent should call the Skill tool for.
 
-Do not duplicate content already captured in other artifacts (scripts, commits, diffs). Reference them by path or URL instead.
+Do not duplicate content already captured in other artifacts (scripts, commits, diffs). Reference them by path or URL instead. Keep the prose at the level of decisions: what was decided, why, and what the next session needs.
+
+Open the document with the goal: one paragraph stating why the work exists, plus a state line (what's done, what's next). A fresh agent should understand the purpose from those two things alone.
+
+When updating an existing handoff, compress completed phases into one-paragraph records — replace, never append beside. The document should stay roughly the same size as the work progresses; if it grows phase over phase, something is being over-detailed or relitigated.
 
 Redact any sensitive information, such as API keys, passwords, or personally identifiable information.
 

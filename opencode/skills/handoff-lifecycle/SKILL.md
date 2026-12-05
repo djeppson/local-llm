@@ -20,7 +20,7 @@ Transitions: created → `new`; first decision or phase begins → `active`; wor
 
 One line per handoff:
 
-- **`<state>`** — [handoff-name.md](handoff-name.md) — a one-line summary of what it is + where the work stands.
+- **`<state>`** — [handoff-name.md](handoff-name.md) — a one-sentence summary of what it is + where the work stands (detail belongs in the handoff, not the index).
 
 Update the state word in place when the handoff transitions. Digestion removes the line entirely.
 
