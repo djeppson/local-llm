@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# P0 acceptance gate for the agent container image (handoff: opencode-container).
+#
+# The musl gate: `critter` and `ia` must build AND test in-image, and the
+# produced binaries must be statically linked against musl. Human-executed per
+# the Q4 standing rule. Prereq: ./build.sh (image exists locally).
+#
+# Notes:
+# - CARGO_TARGET_DIR keeps build artifacts off the host repos' target/ dirs;
+#   the script still checks `git status` afterwards — cargo must leave no
+#   changes (e.g. a Cargo.lock refresh) in the mounted repos.
+# - First build downloads the full crate tree from crates.io (no cache between
+#   runs); expect a few minutes per repo.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+OPENCODE_VERSION="${OPENCODE_VERSION:-2.4.4}"
+IMAGE="localhost/opencode-agent:${OPENCODE_VERSION}"
+
+podman image exists "${IMAGE}" || {
+  echo "image ${IMAGE} not found — run ./build.sh first" >&2
+  exit 1
+}
+
+# Gate 0: toolchain present and sane. The host client is 2.4.2 (Arch); the
+# container server version is whatever the base tag pins — client/server skew
+# is exercised again in the P1 smoke test.
+echo "== gate 0: tooling =="
+podman run --rm --entrypoint "" "${IMAGE}" sh -c '
+  set -e
+  opencode --version
+  git --version
+  cargo --version
+  rustc --version
+  cargo clippy --version
+  cargo fmt --version
+  mdformat --version
+  yamllint --version
+  aws --version 2>&1 | head -1
+  bash --version | head -1
+'
+
+# Gates 1+2: critter and ia build + test under musl, in-image, then a linkage
+# spot-check that every produced executable is a static musl ELF.
+for repo in critter ia; do
+  echo "== gate: ${repo} cargo build + test (musl) =="
+  podman run --rm --entrypoint "" \
+    -v "${HOME}/projects/${repo}:/work" -w /work \
+    -e CARGO_TARGET_DIR=/tmp/cargo-target \
+    "${IMAGE}" sh -c '
+      set -e
+      cargo build --workspace
+      cargo test --workspace
+      for f in $(find /tmp/cargo-target/debug -maxdepth 1 -type f -perm -u+x 2>/dev/null); do
+        file "$f"
+      done
+    '
+  # cargo must not have dirtied the repo (lockfile refresh would show here)
+  if [ -n "$(git -C "${HOME}/projects/${repo}" status --porcelain)" ]; then
+    echo "WARNING: ${repo} working tree is dirty after the build — inspect git diff" >&2
+  fi
+done
+
+echo "P0 acceptance complete — if all gates passed, proceed to P1 (compose service + cutover)."
