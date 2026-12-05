@@ -16,6 +16,7 @@ Matching facts as established in the 2026-12 audit, from the OpenCode permission
 - The repo-root `opencode.json` is providers-only (no shell rules) — there is no local override to worry about.
 - Style: one rule per line; JSONC with pre-existing trailing commas (valid — do not "fix" them).
 - The file itself is the source of truth for the current allow/deny inventory; do not copy the inventory into the skill.
+- Query the inventory with targeted grep (e.g. `grep -n` on the command prefix), not whole-file reads — the providers block is irrelevant to permission work; read the whole permissions array only as part of a full audit.
 
 ## JSONC validation recipe
 

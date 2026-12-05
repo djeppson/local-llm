@@ -47,5 +47,6 @@ A rule is a **set of strings, not an intent**. `X *` matches every command begin
 
 - `find *` was **removed**: `-delete`/`-exec` are combinable predicates — no safe wildcard pin exists for `find`; discovery is covered by `rg --files`, `ls`, `git ls-files`.
 - `git branch *` / `git -C * branch *` were **removed**: `git -C bt branch victim branch` is a create, and its string ends in `" branch"` ⇒ it matched the rule. Replaced with exact matches (`git branch`, `git branch --show-current`) plus safe `git for-each-ref *`.
+- Hole shapes stay `ask` by design (2026-12 user decision): ask keeps the user in control and provides the visibility to evaluate the workflow. Deny is the wrong instrument for a matching artifact — it blocks legitimate reads sharing the shape, and a `git branch *` deny would shadow the exact pins.
 - The git parser rejects mixing list and mutate forms (`--list -D`, `--merged -D`) — that is what makes the `--show-current` pins safe here (verified empirically; version-sensitive).
 - Cross-repo branch listing without a prompt: `git for-each-ref refs/heads/`; current branch: `git rev-parse --abbrev-ref HEAD`.
