@@ -76,6 +76,52 @@ services:
       - SEARXNG_API_URL=http://localhost:8411
       - OPENAI_API_BASE_URL=https://router.huggingface.co/v1
 
+  opencode:
+    container_name: opencode-agent
+    # Derived image (agent-image/Dockerfile): base tag pinned explicitly —
+    # never `latest` (it tracks a stale V1). Bump = edit Dockerfile +
+    # rebuild + acceptance.sh (handoff Q5).
+    image: localhost/opencode-agent:2.4.4
+    restart: always
+    # Host networking (precedent: open-webui): forced by the Ollama (:11434)
+    # and SearXNG (:8411) loopback binds — a bridge container can't reach
+    # them without reconfiguring live services. Egress = host scope, same as
+    # the host agent today (no regression; handoff Net decision).
+    network_mode: host
+    # The image entrypoint is `opencode`; this command is the serve surface.
+    # Loopback-only bind (handoff Net decision, 2026-12-04): reachable from
+    # host clients (TUI, host browser) only — not LAN-reachable.
+    command: serve --hostname 127.0.0.1 --port 4096
+    # OPENCODE_PASSWORD (gitignored env file; root .gitignore covers .env at
+    # any level) — deterministic client auth, no service.json race at cutover
+    # (handoff Cfg decision).
+    env_file:
+      - ./opencode/.env
+    volumes:
+      # Q3: per-repo mounts (adding a repo = one deliberate compose edit).
+      # Container paths mirror the host's ~/projects layout so the
+      # `~/projects/...` instruction paths in opencode.json resolve as-is.
+      - ~/projects/local-llm:/root/projects/local-llm
+      - ~/projects/critter:/root/projects/critter
+      - ~/projects/ia:/root/projects/ia
+      # Cfg: config surface = this repo's opencode/ dir, RW — the same file
+      # the host uses (~/.config/opencode symlinks here); runtime state
+      # files land in-dir and are gitignored (existing blessed pattern).
+      - ./opencode/:/root/.config/opencode:z
+      # Q8: session state — the container service is the SINGLE WRITER. The
+      # host service must be stopped before this container starts (no
+      # dual-writer on one sqlite file; sec-review CP-1/CP-2).
+      - ~/.local/share/opencode:/root/.local/share/opencode
+      # Q2: AWS `ai-agent` credential carve-out (RO) at the standard path.
+      # HARD PREREQ: ~/.aws/opencode/credentials must exist before `up` —
+      # a missing bind source would be created as a directory (user-executed
+      # carve-out; the agent never reads ~/.aws/credentials itself).
+      - ~/.aws/opencode/credentials:/root/.aws/credentials:ro
+    # Q7: scratch = container-private tmpfs — wiped on restart, zero host
+    # trace; the agent's own workspace for ephemeral files.
+    tmpfs:
+      - /tmp
+
 volumes:
   core-data:
   owui-data:
