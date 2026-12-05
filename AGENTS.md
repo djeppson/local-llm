@@ -41,7 +41,7 @@ Traps agents have tripped on:
 ## Quality gates (repo-specific)
 
 - No build/test cycle exists; "nothing lands broken" here means:
-  - Markdown: `mdformat --wrap no` over the directories being committed.
+  - Markdown: `mdformat --wrap no --compact-tables` over the directories being committed.
   - YAML (`.service`, `*.yml`): `yamllint` per `.yamllint.yml`.
   - Live-config changes: verified per README **Testing/Verification** (`podman-compose ps`, service endpoints) before being called done.
 

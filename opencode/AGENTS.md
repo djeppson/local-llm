@@ -17,6 +17,8 @@ When instructions disagree, this order decides: **mode/harness constraints** (en
 
 ## Framework
 
+- **Prose shape:** tables are for tabular data with short cells; long-form prose belongs in bullets or headed sections. mdformat pads table cells by default; the docs gate passes `--compact-tables` to keep committed tables minified.
+
 ### Lanes (task-kind routing)
 
 Match the lane to the request rather than defaulting everything to managed engineering. A lane is chosen by the **side effects** a change would produce, not by the length of the answer.
@@ -56,7 +58,7 @@ Keep the handoff fresh: Agents fail sometimes and valuable research time is lost
 ### Quality Gates (Nothing lands broken)
 
 - **Code (Rust/General):** `cargo fmt` (fix, don't fail), `cargo clippy` (no new warnings), `cargo test` (pass).
-- **Docs:** `mdformat --wrap no` (over the directories being committed).
+- **Docs:** `mdformat --wrap no --compact-tables` (over the directories being committed).
 - **Repo Authority:** Always check the local repo's `Build & test` section first — it is normal for a working repo to have no local `AGENTS.md`, no `Build & test` section, no local `opencode.json`; a bare `CONTEXT.md` may exist but is inert unless listed. Global rules are defaults; where repo-local rules exist, they take precedence.
 
 ### Design Principles
