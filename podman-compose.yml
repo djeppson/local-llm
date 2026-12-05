@@ -27,6 +27,37 @@ services:
       - ./core-config/:/etc/searxng/:z
       - core-data:/var/cache/searxng/
 
+  ollama:
+    container_name: ollama
+    # One patch ahead of the retiring host binary (0.40.18); P1 verification
+    # battery covers the delta.
+    image: docker.io/ollama/ollama:0.40.19-rocm
+    restart: always
+    # Runs as host `ollama` user (uid 957): the store stays owned by that user —
+    # zero host mutation, trivial rollback (Q2).
+    user: "957:957"
+    # Loopback-only by design (docs/ollama.md gotcha: never expose to the LAN).
+    ports:
+      - "127.0.0.1:11434:11434"
+    environment:
+      - OLLAMA_HOME=/var/lib/ollama/.ollama
+      - HIP_VISIBLE_DEVICES=0
+      - OLLAMA_KV_CACHE_TYPE=q4_0
+      - OLLAMA_FLASH_ATTENTION=1
+      - OLLAMA_CONTEXT_LENGTH=96000
+      - OLLAMA_KEEP_ALIVE=30m
+    volumes:
+      - /var/lib/ollama/.ollama:/var/lib/ollama/.ollama:z
+    # GPU (ROCm, gfx1100): device nodes are world-writable on this host (verified
+    # 2026-12-04). seccomp=unconfined is Ollama's documented ROCm requirement
+    # (amdgpu ioctls blocked by the default profile) — deliberate posture change.
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    security_opt:
+      - seccomp=unconfined
+    shm_size: 16g
+
   open-webui:
     container_name: open-webui
     # Note: Web retrieval is broken in v0.9.5

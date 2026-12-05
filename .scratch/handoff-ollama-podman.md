@@ -1,6 +1,6 @@
 # Handoff: Ollama → Podman Container
 
-**Created:** 2026-12-04 · **State:** **grill complete — Q1–Q8 all resolved** (2026-12-04). Next: implement P0 (compose service), P1 cutover (human-executed) + verification battery, P2 unit retirement + doc fixes.
+**Created:** 2026-12-04 · **State:** **P0 complete** (2026-12-05) — compose service in place, both gates pass (`podman compose config`, `yamllint` via `.venv/bin/yamllint`). Next: **P1 cutover (human-executed) + verification battery** → P2 unit retirement + doc fixes. ⚠️ The compose file is live: `podman compose up -d` would now also try to start `ollama` → if the stack restarts before P1, the container will hit a port conflict with the still-running system unit (127.0.0.1:11434) and fail to start.
 
 ## Goal
 
@@ -74,6 +74,8 @@ None — grill complete 2026-12-04 (Q1–Q8, see Decisions).
   ```
 
   Gates before calling P0 done: `yamllint` (repo `.yamllint.yml`), `podman compose config` (validates the service definition without starting anything). The compose file is **live** — nothing changes until the user runs P1.
+
+  ✅ **Done 2026-12-05:** service added (placed between `core` and `open-webui`), both gates pass.
 
 - **P1 (cutover, human-executed per the platform rule in `handoff-opencode-container.md` Q4):** stop system unit → `sudo systemctl restart local-llm` (brings up the whole stack incl. ollama) → verification battery:
 

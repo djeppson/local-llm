@@ -8,9 +8,9 @@ Owns the handoff lifecycle: the states, the `INDEX.md` bookkeeping, and the term
 
 ## States
 
-- **new** — intake: the handoff exists, but no decisions or progress have been made yet.
+- **new** — intake: no decisions or progress have been made on the handoff yet.
 - **active** — work is in progress.
-- **pending-digestion** — the pre-terminal stage: all phases complete; what remains is the user's commit and a requested digestion.
+- **pending-digestion** — the pre-terminal stage: all phases complete; what remains is digestion.
 
 There is no "digested" state: digestion is an **event** that deletes the handoff and its index entry — afterwards the handoff is simply gone. Historical references to digested handoffs (telemetry, docs, commit messages) are expected and left in place.
 

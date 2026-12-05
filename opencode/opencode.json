@@ -88,14 +88,14 @@
         "qwen3.8:27b": {
           "name": "qwen3.8:27b",
           "limit": {
-            "context": 64000
+            "context": 96000
           },
           "settings": {
             "max_completion_tokens": 16384,
             "reasoningEffort": "medium",
             "body": {
               "options": {
-                "num_ctx": 64000
+                "num_ctx": 96000
               }
             }
           },
