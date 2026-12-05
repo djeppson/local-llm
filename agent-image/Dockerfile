@@ -21,12 +21,17 @@ FROM ghcr.io/anomalyco/opencode:${OPENCODE_VERSION}
 #   file                 musl-linkage check in acceptance.sh
 RUN apk add --no-cache bash curl git python3 py3-pip build-base musl-dev file
 
-# aws-cli is packaged from Alpine v3.22; the pip fallback keeps the build green
-# on older bases. Same CLI either way.
-RUN apk add --no-cache aws-cli || pip install --no-cache-dir awscli
+# aws-cli is packaged from Alpine v3.22 (verified 2026-12-05: v2, 2.34.63);
+# the pip fallback keeps the build green on older bases. Same CLI either way.
+RUN apk add --no-cache aws-cli || pip install --no-cache-dir --break-system-packages awscli
 
-# Repo quality gates (AGENTS.md): mdformat, yamllint.
-RUN pip install --no-cache-dir mdformat yamllint
+# Repo quality gates (AGENTS.md): mdformat, yamllint. Neither is packaged in
+# Alpine, and the base image's python3 enforces PEP 668 (externally-managed —
+# caught by the first acceptance build, 2026-12-05). In a disposable image,
+# --break-system-packages is the pragmatic override; pip itself is proven
+# working (py3-pip), whereas the cleaner venv route would add an unverified
+# ensurepip dependency on the base image.
+RUN pip install --no-cache-dir --break-system-packages mdformat yamllint
 
 # Rust — pinned 1.100.1 (stable 2026-11-25); edition 2024 (critter) needs
 # >= 1.85. On Alpine the rustup host triple is x86_64-unknown-linux-musl, so
