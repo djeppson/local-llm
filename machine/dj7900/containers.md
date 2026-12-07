@@ -21,3 +21,7 @@ May not be necessary but had issues with "port already assigned" kinds of errors
 - install slirp4netns
 - modify `sudo vi /etc/containers/containers.conf`
 - change default_rootless_network_cmd to "slirp4netns"
+
+## Rootless vs rootful (observed 2026-12-06)
+
+- The compose stack's five containers: four run rootless (`/home/jeppson/.local/share/containers`) — `nginx-local` runs **rootful** (conmon paths `/var/lib/containers/...`). Noticed during the agent-container cutover recon; tangential, recorded here for the host inventory.

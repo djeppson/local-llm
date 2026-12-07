@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Build the agent container image (handoff: opencode-container, P0).
+# Build the agent container image.
 #
-# Pinned base tag — never `latest` (stale V1). Human-executed per the Q4
-# standing rule: the agent prepares, the user applies runtime changes.
+# Pinned base tag — never `latest` (stale V1). Human-executed per the standing
+# rule: the agent prepares, the user applies runtime changes.
 set -euo pipefail
 cd "$(dirname "$0")"
 

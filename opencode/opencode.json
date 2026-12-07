@@ -141,7 +141,7 @@
           },
           "settings": {
             "max_completion_tokens": 16384,
-            "reasoningEffort": "high",
+            "reasoningEffort": "low",
             "body": {
               "options": {
                 "num_ctx": 96000

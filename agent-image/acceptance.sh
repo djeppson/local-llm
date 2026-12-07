@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# P0 acceptance gate for the agent container image (handoff: opencode-container).
+# Acceptance gate for the agent container image.
 #
 # The musl gate: `critter` and `ia` must build AND test in-image, and the
 # produced binaries must be statically linked against musl. Human-executed per
-# the Q4 standing rule. Prereq: ./build.sh (image exists locally).
+# the standing rule: the agent prepares, the user applies runtime changes.
+# Prereq: ./build.sh (image exists locally).
 #
 # Notes:
 # - CARGO_TARGET_DIR keeps build artifacts off the host repos' target/ dirs;
@@ -22,9 +23,9 @@ podman image exists "${IMAGE}" || {
   exit 1
 }
 
-# Gate 0: toolchain present and sane. The host client is 2.4.2 (Arch); the
-# container server version is whatever the base tag pins — client/server skew
-# is exercised again in the P1 smoke test.
+# Gate 0: toolchain present and sane. Client/server skew (the host client may
+# lag the pinned base tag) is a non-issue across the 2.4.x series — verified
+# empirically at cutover.
 echo "== gate 0: tooling =="
 podman run --rm --entrypoint "" "${IMAGE}" sh -c '
   set -e
@@ -61,4 +62,4 @@ for repo in critter ia; do
   fi
 done
 
-echo "P0 acceptance complete — if all gates passed, proceed to P1 (compose service + cutover)."
+echo "acceptance complete — if all gates passed, the image is ready for the compose service."

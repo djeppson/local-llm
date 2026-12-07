@@ -1,6 +1,6 @@
 # Handoff Index
 
-- **active** — [handoff-opencode-container.md](handoff-opencode-container.md) — **OpenCode in a podman container**: run the agent itself in a compose-managed container; FS access only via mounts (no `~/.aws`/`~/.ssh`). P0/P1 complete; post-reboot recon 2026-12-05: dual-writer confirmed live (Q10 → complete cutover), spawn trigger resolved (client auto-spawn → `service set disabled true`; P3 closed), ollama disable done (Q11); **Next: user-executed cutover ④–⑧** (runbook in handoff, refined post-recon), then P2 client rewiring, P4 deferred.
+- **active** — [handoff-opencode-container.md](handoff-opencode-container.md) — **OpenCode in a podman container**: cutover COMPLETE 2026-12-06 (agent runs in-container; single-writer verified; smoke green). Slimmed 2026-12-06 — durable record in `docs/opencode-container.md`; **remaining (nice-to-have):** reboot-durability check; open user decision: settled `external_directory` posture. ④ backup verified + browser-pairing redemption PASS 2026-12-06. P4 deferred (docs note).
 
 - **new** — [handoff-windows-agent-lab.md](handoff-windows-agent-lab.md) — **Windows agent lab** (2026-12-01): local LLM + talking-agents on husband's Windows PC (16GB AMD). Grill resolved 8 decisions (Ollama runtime; qwen3:14b default; round-robin room script; repo = source of truth, his PC = clone+venv; user writes personas; dj7900 = probe host only). **Next: P0 recon on his PC (GPU model, driver, can he reach dj7900:8080?)** then P1 Ollama install + GPU-offload gate; P2 scaffold `agent-lab/` on an `agent-lab` branch.
 
