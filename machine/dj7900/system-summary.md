@@ -55,7 +55,7 @@ sudo dmidecode -t system
 
 - **Hostname**: `endeavor-7900`
 - **Distribution**: EndeavourOS (Arch-based)
-- **Kernel**: `6.18.25-1-lts`
+- **Kernel**: `7.3.6-arch1-1`
 - **Architecture**: `x86_64`
 - **Desktop Environment**: `XFCE`
 - **Shell**: `/usr/bin/zsh`
@@ -126,17 +126,11 @@ uptime
 
 #### nvme1n1
 
-| Partition | Filesystem | UUID                                 | Mountpoint |
-| --------- | ---------- | ------------------------------------ | ---------- |
-| nvme1n1p1 | vfat       | 5A3D-8E2E                            | /efi       |
-| nvme1n1p2 | ext4       | bfe3af79-b071-44cc-8cba-791efb6450e1 | /          |
+| Partition | Filesystem | UUID | Mountpoint | | --------- | ---------- | ------------------------------------ | ---------- | | nvme1n1p1 | vfat | 5A3D-8E2E | /efi | | nvme1n1p2 | ext4 | bfe3af79-b071-44cc-8cba-791efb6450e1 | / |
 
 #### nvme0n1
 
-| Partition | Filesystem | UUID                                 | Mountpoint |
-| --------- | ---------- | ------------------------------------ | ---------- |
-| nvme0n1p1 | vfat       | 85F5-6C68                            | (boot)     |
-| nvme0n1p2 | ext4       | 10b459d6-e9b8-4a04-a4f4-0b74c1720c9b | (data)     |
+| Partition | Filesystem | UUID | Mountpoint | | --------- | ---------- | ------------------------------------ | ---------- | | nvme0n1p1 | vfat | 85F5-6C68 | (boot) | | nvme0n1p2 | ext4 | 10b459d6-e9b8-4a04-a4f4-0b74c1720c9b | (data) |
 
 ### Commands
 
@@ -162,13 +156,7 @@ sudo smartctl -i /dev/nvme1n1
 
 **EFI Boot Order** (from `efibootmgr -v`):
 
-| Boot Entry    | Name                    | Path                               | Status      |
-| ------------- | ----------------------- | ---------------------------------- | ----------- |
-| Boot0000      | Windows Boot Manager    | `\EFI\Microsoft\Boot\bootmgfw.efi` | -           |
-| Boot0001      | Debian                  | `\EFI\Debian\shimx64.efi`          | -           |
-| Boot0002      | Linux Boot Manager      | `\EFI\systemd\systemd-bootx64.efi` | -           |
-| Boot0005      | UEFI OS                 | `\EFI\BOOT\BOOTX64.EFI`            | **Current** |
-| Boot0006-000D | Network Boot (PXE/HTTP) | -                                  | -           |
+| Boot Entry | Name | Path | Status | | ------------- | ----------------------- | ---------------------------------- | ----------- | | Boot0000 | Windows Boot Manager | `\EFI\Microsoft\Boot\bootmgfw.efi` | - | | Boot0001 | Debian | `\EFI\Debian\shimx64.efi` | - | | Boot0002 | Linux Boot Manager | `\EFI\systemd\systemd-bootx64.efi` | - | | Boot0005 | UEFI OS | `\EFI\BOOT\BOOTX64.EFI` | **Current** | | Boot0006-000D | Network Boot (PXE/HTTP) | - | - |
 
 **Boot Configuration**:
 
