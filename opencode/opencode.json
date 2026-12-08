@@ -3,7 +3,6 @@
   "default_agent": "plan",
   "model": "ollama/qwen4:35b-a3b",
   "instructions": [
-    "~/projects/local-llm/opencode/AGENTS.md",
     "~/projects/local-llm/opencode/CONTEXT.md"
   ],
   "permissions": [

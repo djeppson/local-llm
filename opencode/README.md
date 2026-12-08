@@ -11,11 +11,10 @@ Global-scoped OpenCode config lives in this directory, under the `local-llm` rep
 - This `README.md`.
 - `.gitignore` — keeps OpenCode's runtime state out of git (see below).
 
-`AGENTS.md` and `CONTEXT.md` are listed in `opencode.json`'s `instructions` array — the single source of truth for which instruction text gets injected:
+`AGENTS.md` needs no wiring: OpenCode auto-loads the config directory's `AGENTS.md` as the global instructions file. `CONTEXT.md` is inert unless listed, so it is the sole `instructions` entry in `opencode.json`:
 
 ```json
 "instructions": [
-  "~/projects/local-llm/opencode/AGENTS.md",
   "~/projects/local-llm/opencode/CONTEXT.md"
 ]
 ```
@@ -29,3 +28,4 @@ OpenCode also writes runtime state into `~/.config/opencode/`. Since that path i
 - 2025-05 (`6b4286c`): symlink-based delivery from the `notes` config repo — per-file link for `opencode.json`, per-skill links for `skills/`, managed by the POC Rust dotfiles app in that repo.
 - 2025-11 (`df1d8f6`): `AGENTS.md` / `CONTEXT.md` de-symlinked and delivered via the `instructions` array instead; structural links kept.
 - 2026-11-17: config moved from `notes/config/.config/opencode/` into `local-llm/opencode/`; `~/.config/opencode` became the single whole-directory symlink; the Rust app's `opencode.json` link entry was dropped; runtime state moved into the checkout and git-ignored. The `df1d8f6` mechanism was retired **by explicit user direction** — this is a sanctioned supersession, not a quiet revert.
+- 2026-12-08: dropped the redundant `AGENTS.md` entry from the `instructions` array — the config directory's `AGENTS.md` is already auto-loaded by OpenCode's global-file convention, so the explicit entry double-loaded the same file (~10KB duplicated per session). `CONTEXT.md` keeps its entry: non-`AGENTS.md` files have no discovery mechanism. **By explicit user direction** — sanctioned supersession of the pre-container-move wiring.
