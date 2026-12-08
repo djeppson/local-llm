@@ -35,17 +35,40 @@ These services provide a complete self-hosted local AI productivity solution
 
 ## Service Management
 
-- User Service: `local-llm` (podman compose stack)
-  - Open WebUI: http://localhost:8080
-  - SearXNG: http://localhost:8411
+Two systemd units own the stack — one hosts the applications, the other is a TLS front door. Open WebUI is hosted **once**: the `nginx-local` entry below is a reverse proxy for the `local-llm` instance, not a second deployment.
+
+```text
+     host-local client                      remote client (WireGuard)
+            │                                      │
+            │  http://localhost:8080               │  https://dj7900-local.darrenjeppson.com
+            │                                      │  (:443, TLS)
+            │                                      ▼
+            │                         nginx-local (system unit)
+            │                         TLS termination + reverse proxy
+            │                         (no app logic of its own)
+            │                                      │
+            │                                      │  proxy_pass → 127.0.0.1:8080
+            └────────────────────┬─────────────────┘
+                                 ▼
+                      open-webui (:8080)  ← the single instance
+                      host network; user unit local-llm
+                                 │
+               ┌─────────────────┼─────────────────┐
+               ▼                 ▼                 ▼
+           Ollama             SearXNG          HF router
+           (:11434)           (:8411)          (external)
+```
+
+- User Service: `local-llm` (podman compose stack) — hosts the applications
+  - Open WebUI: http://localhost:8080 — **the single instance** (container `open-webui`, host network)
+  - SearXNG: http://localhost:8411 — loopback only; consumed by Open WebUI for RAG web search
   - Ollama: http://localhost:11434 — loopback only, GPU acceleration via ROCm (legacy `ollama` system unit disabled 2026-12-05; see [`docs/ollama.md`](./docs/ollama.md))
   - OpenAI-compatible API: http://localhost:11434/v1
   - Available models can be fetched from these endpoints:
     - Ollama tags endpoint: http://localhost:11434/api/tags
     - OpenAI models endpoint: http://localhost:11434/v1/models
-- System Service: `nginx-local`
-  - Open WebUI: https://dj7900-local.darrenjeppson.com/
-  - SearXNG: http://dj7900-local.darrenjeppson.com:8411
+- System Service: `nginx-local` — TLS-terminating reverse proxy for Open WebUI only; no app logic of its own. Not internet-reachable (no port forwards); remote access via WireGuard — see [`nginx-local/README.md`](./nginx-local/README.md) § Trust boundary
+  - Open WebUI: https://dj7900-local.darrenjeppson.com/ — proxies `:443` → `127.0.0.1:8080` (the instance above)
 
 > ℹ️ The TLS cert for `dj7900-local.darrenjeppson.com` was expired from 2026-08-02 until renewed on 2026-11-30; the live cert (Let's Encrypt) is valid to **2026-12-16**. History: [`telemetry/baseline-2026-11-17.md`](./telemetry/baseline-2026-11-17.md); renewal process: [`nginx-local/README.md`](./nginx-local/README.md) § TLS Certificate Renewal.
 

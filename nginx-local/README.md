@@ -90,9 +90,11 @@ Currently this hosts Open WebUI at the root of the hostname. The config in `conf
 
 ## Trust boundary
 
-The endpoint is a **single-user personal stack** — the trust boundary at the edge is **Open WebUI's own account authentication** (self-registration is **closed**; user-confirmed 2026-11-30). Nginx performs no authentication of its own. The endpoint is intentionally reachable from the internet over TLS at `dj7900-local.darrenjeppson.com`, with **no IP/origin restriction** applied.
+The endpoint is a **single-user personal stack** — the trust boundary at the edge is **Open WebUI's own account authentication** (self-registration is **closed**; user-confirmed 2026-11-30). Nginx performs no authentication of its own.
 
-> Recorded 2026-11-30 (sec-review run 3, NE-1 CWE-306 + NE-2 CWE-923 — **accepted + documented**).
+**2026-12-08 (user decision): not internet-reachable.** There are no port forwards from the internet to this address; `:443` is reachable from the home LAN only, with remote access via WireGuard (see [`network/network.md`](../network/network.md)). This supersedes the 2026-11-30 posture in which the endpoint was intentionally reachable from the internet over TLS with no IP/origin restriction.
+
+> Recorded 2026-11-30 (sec-review run 3, NE-1 CWE-306 + NE-2 CWE-923 — **accepted + documented**). **2026-12-08 update:** the 2026-11-30 acceptance was premised on intentional internet reachability; with no port forwards in place, that premise no longer holds (the CWE-923 zone-reachability concern is mitigated at the network layer). NE-1 (CWE-306, no edge auth) is unchanged — Open WebUI account auth remains the only auth at the edge.
 
 ## Management
 

@@ -29,3 +29,4 @@
 ## Remote access to unifi
 
 - Using WireGuard client on iOS to Fox or Starlight
+- The same client path gives remote reach to the home stack with no internet port forwards (user, 2026-12-08) — e.g. `dj7900-local.darrenjeppson.com:443` → Open WebUI; trust-boundary record: [`nginx-local/README.md`](../nginx-local/README.md) § Trust boundary
