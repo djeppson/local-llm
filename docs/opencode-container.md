@@ -6,7 +6,7 @@ The OpenCode agent itself runs in the compose stack: container `opencode-agent` 
 
 - **Server** — container `opencode-agent`, `serve --hostname 127.0.0.1 --port 4096`, `network_mode: host`. Host networking is forced by the Ollama (`:11434`) and SearXNG (`:8411`) loopback binds — a bridge container can't reach them without reconfiguring live services. Egress = host scope, same as the host agent today (no regression). Loopback-only bind: reachable from host clients (TUI, browser) only — not LAN-reachable.
 
-- **Client** — the host TUI is a thin client: every session, tool execution, and path resolution happens in the container. Client 2.4.2 ↔ server 2.4.4 works; no skew problems in the 2.4.x series. Client auth: `OPENCODE_PASSWORD` supplied in the launch env (server-side `opencode/.env`, gitignored).
+- **Client** — the host TUI is a thin client: every session, tool execution, and path resolution happens in the container. Client 2.4.2 ↔ server 2.4.4 verified at cutover (2026-12-06); no skew problems observed in the 2.4.x series. Client auth: `OPENCODE_PASSWORD` supplied in the launch env (server-side `opencode/.env`, gitignored).
 
 - **Client rewiring (host `~/.zshrc`, user-applied)** — a zsh function, not an alias (alias-in-alias recursion needs care):
 
@@ -45,12 +45,14 @@ Container + mounts **is** the isolation unit: OpenCode's own model is in-process
 
 ## Image build facts (`agent-image/`)
 
-- Base pinned `ghcr.io/anomalyco/opencode:2.4.4` — explicit tag, never `latest` (it tracks a stale V1, 1.19.6). Bump = one-line `OPENCODE_VERSION` edit + rebuild + `acceptance.sh`.
+- Base pinned `ghcr.io/anomalyco/opencode:2.4.5` — explicit tag, never `latest` (it tracks a stale V1, 1.19.6). Bump = version edits in `agent-image/{Dockerfile,build.sh,acceptance.sh}` + the `podman-compose.yml` image tag + rebuild + `acceptance.sh`.
 - In-image rustup default host triple is `x86_64-unknown-linux-musl` and the **only** installed target — plain `cargo build` can only yield musl statics (neither repo carries a `.cargo/config.toml`). Rust pinned 1.100.1; edition 2024 (critter) needs ≥ 1.85.
 - Rust install is a checksum-verified `rustup-init` (no `curl | sh`): pinned `RUSTUP_VERSION`/`RUSTUP_INIT_SHA256` ARGs, immutable `archive/` URL, `sha256sum -c` fail-closed — the same pattern rust-lang/docker-rust uses for every official image. Bumps are deliberate edits; the hash must match the upstream sidecar (URL in the Dockerfile comment). `acceptance.sh` gate 0 checks `rustup --version` as a drift tripwire.
 - Alpine's python3 has no ensurepip and no package provides one — `python3 -m venv` can never work in-image; the venv (`/opt/venv`, first on PATH) is built by apk's `py3-virtualenv`, which seeds pip from bundled wheels (offline).
+- Trap: `py3-virtualenv` 21.3.3 (Alpine 3.24) imports `packaging` at load time but declares no dependency on it — `virtualenv /opt/venv` dies with `ModuleNotFoundError: No module named 'packaging'` (same shape as NixOS #587111). Fix: explicit `py3-packaging` in the apk layer (2026-12-08: verified end-to-end in-container).
+- Python quality tools are version-pinned in the venv (2026-12-08 verified set): mdformat 1.0.0 + **mdformat-gfm 1.0.0** + yamllint 1.38.0. mdformat-gfm is what provides `--compact-tables` — without it the AGENTS.md docs gate fails (`unrecognized arguments`). That was the 2026-12-08 breakage: the host setup had the plugin, the image shipped core mdformat only.
 - aws-cli: Alpine package (v2) with a pip fallback through the venv.
-- Acceptance gates: gate 0 tooling; `critter` + `ia` build **and test** in-image; produced binaries statically linked against musl; host repo trees clean post-run (`CARGO_TARGET_DIR` keeps artifacts off the mounts).
+- Acceptance gates: gate 0 tooling (incl. a functional mdformat `--compact-tables` check — fails the build if the gfm plugin is missing); `critter` + `ia` build **and test** in-image; produced binaries statically linked against musl; host repo trees clean post-run (`CARGO_TARGET_DIR` keeps artifacts off the mounts).
 - Host user `jeppson` = uid **1000**; container rootless mapping means container root writes land as host uid 1000.
 
 ## Accepted residuals

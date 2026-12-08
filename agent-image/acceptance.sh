@@ -15,7 +15,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-OPENCODE_VERSION="${OPENCODE_VERSION:-2.4.4}"
+OPENCODE_VERSION="${OPENCODE_VERSION:-2.4.5}"
 IMAGE="localhost/opencode-agent:${OPENCODE_VERSION}"
 
 podman image exists "${IMAGE}" || {
@@ -37,6 +37,11 @@ podman run --rm --entrypoint "" "${IMAGE}" sh -c '
   cargo clippy --version
   cargo fmt --version
   mdformat --version
+  # functional check: the docs gate passes --compact-tables (mdformat-gfm
+  # plugin); a missing plugin fails here, not mid-session at the docs gate
+  printf "| a | b |\n| --- | --- |\n| 1 | 2 |\n" > /tmp/mdformat-check.md
+  mdformat --wrap no --compact-tables /tmp/mdformat-check.md
+  grep -q "| -- | -- |" /tmp/mdformat-check.md
   yamllint --version
   aws --version 2>&1 | head -1
   bash --version | head -1

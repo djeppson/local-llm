@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-OPENCODE_VERSION="${OPENCODE_VERSION:-2.4.4}"
+OPENCODE_VERSION="${OPENCODE_VERSION:-2.4.5}"
 IMAGE="localhost/opencode-agent:${OPENCODE_VERSION}"
 
 podman build \

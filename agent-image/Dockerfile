@@ -2,12 +2,12 @@
 #
 # Why derive: the official image is minimal (opencode binary + rg, busybox sh
 # only). The agent needs repo tooling (git), a real shell (bash), the quality
-# gates (mdformat/yamllint), the AWS CLI (ai-agent credential channel), and a
-# Rust/musl toolchain so `critter` and `ia` build in-image (the musl gate).
+# gates (mdformat+gfm, yamllint), the AWS CLI (ai-agent credential channel),
+# and a Rust/musl toolchain so `critter` and `ia` build in-image (the musl gate).
 #
 # Pinning policy: base tag explicit — never `latest` (it tracks a stale V1,
 # 1.19.6). Bump = deliberate edit here + rebuild + acceptance.sh re-run.
-ARG OPENCODE_VERSION=2.4.4
+ARG OPENCODE_VERSION=2.4.5
 FROM ghcr.io/anomalyco/opencode:${OPENCODE_VERSION}
 
 # Base entrypoint is `opencode`; the compose service passes `serve ...` as the
@@ -16,12 +16,16 @@ FROM ghcr.io/anomalyco/opencode:${OPENCODE_VERSION}
 #   bash                 real shell (base has busybox sh only)
 #   curl                 fetches the checksum-pinned rustup-init (Rust section)
 #   git                  repo work (fetch/push deferred — no SSH in container)
-#   python3 py3-virtualenv  venv-managed python tools (mdformat/yamllint +
+#   python3 py3-virtualenv  venv-managed python tools (mdformat+gfm/yamllint +
 #                            awscli fallback below); py3-pip dropped — the
 #                            venv carries its own pip (see below)
+#   py3-packaging          py3-virtualenv 21.3.3 imports `packaging` at load
+#                            time but declares no dep on it (upstream Alpine
+#                            packaging bug, same shape as the NixOS issue);
+#                            without it `virtualenv /opt/venv` dies below
 #   build-base musl-dev  C compiler for `ring` (ia) + musl linking
 #   file                 musl-linkage check in acceptance.sh
-RUN apk add --no-cache bash curl git python3 py3-virtualenv build-base musl-dev file
+RUN apk add --no-cache bash curl git python3 py3-virtualenv py3-packaging build-base musl-dev file
 
 # Python hygiene: the base image's python3 enforces PEP 668 (externally-managed);
 # the blessed isolation is a venv, not --break-system-packages. The venv travels
@@ -49,9 +53,11 @@ RUN mkdir -p /home && ln -s /root /home/jeppson
 # PEP 668 override needed).
 RUN apk add --no-cache aws-cli || pip install --no-cache-dir awscli
 
-# Repo quality gates (AGENTS.md): mdformat, yamllint. Neither is packaged in
-# Alpine; both install into the venv.
-RUN pip install --no-cache-dir mdformat yamllint
+# Repo quality gates (AGENTS.md): mdformat (+ gfm plugin), yamllint. None are
+# packaged in Alpine; all install into the venv, version-pinned (2026-12-08
+# verified set). mdformat-gfm provides the --compact-tables option the docs
+# gate passes — without it the gate fails (unrecognized argument).
+RUN pip install --no-cache-dir mdformat==1.0.0 mdformat-gfm==1.0.0 yamllint==1.38.0
 
 # Rust — pinned 1.100.1; edition 2024 (critter) needs
 # >= 1.85. On Alpine the rustup host triple is x86_64-unknown-linux-musl, so

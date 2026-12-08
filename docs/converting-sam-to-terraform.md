@@ -60,10 +60,12 @@ Also read the Lambda crate’s `Cargo.toml` to confirm the binary name (`[[bin]]
 Use this tree to shorten the grilling session. The recommended answers are the defaults; only ask the user when the app diverges from the pattern.
 
 1. **Deployment model**
+
    - *Question:* Native Terraform resources or a CloudFormation wrapper (`aws_cloudformation_stack`)?
    - *Recommendation:* Native Terraform resources. It removes SAM macro magic, lets resources deploy in parallel, and keeps state in the S3 backend.
 
-2. **State backend and locking**
+1. **State backend and locking**
+
    - *Question:* Which S3 bucket holds the state, what is the state key, and how is state locking handled?
    - *Recommendation:*
      - Backend bucket already exists in the account (e.g., `875226113127-us-west-2-tf`).
@@ -71,7 +73,8 @@ Use this tree to shorten the grilling session. The recommended answers are the d
      - Use `use_lockfile = true` in the S3 backend unless multiple developers share state and require a DynamoDB lock table. As a single-developer app, native S3 locking is the simplest path.
    - *Pitfall:* Creating the lock table with the same Terraform workspace that uses it is a chicken-and-egg problem. If a DynamoDB lock table is required, manage it in a separate bootstrap workspace or accept a manual one-time setup.
 
-3. **Project layout and naming**
+1. **Project layout and naming**
+
    - *Question:* Where do the Terraform files live and how are resources named?
    - *Recommendation:*
      - Files under `terraform/` at the repo root: `providers.tf`, `variables.tf`, `locals.tf`, `main.tf`, `outputs.tf`.
@@ -80,14 +83,16 @@ Use this tree to shorten the grilling session. The recommended answers are the d
      - Deterministic resources (DynamoDB tables, Lambda functions, EventBridge rules, IAM roles, SQS queues) use deterministic prefixed names such as `${local.prefix}-table`.
      - Standard tags: `Project`, `Environment`, `ManagedBy = "terraform"`.
 
-4. **Build artifact and Lambda deployment flow**
+1. **Build artifact and Lambda deployment flow**
+
    - *Question:* How is the Rust binary built and deployed?
    - *Recommendation:*
      - A shell script or CI step runs `cargo lambda build --release --bin <binary> --target aarch64-unknown-linux-gnu --output-format zip`.
      - Terraform manages the deployment artifact bucket (`aws_s3_bucket.artifacts`) and the zip object (`aws_s3_object`).
      - `aws_lambda_function` consumes the object via `s3_bucket`, `s3_key`, and `s3_object_version`. Enable versioning on the artifacts bucket so `s3_object_version` is populated.
 
-5. **IAM policy translation**
+1. **IAM policy translation**
+
    - *Question:* How are SAM policy templates translated?
    - *Recommendation:*
      - Attach `arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole` for CloudWatch Logs.
@@ -97,11 +102,13 @@ Use this tree to shorten the grilling session. The recommended answers are the d
        - `S3CrudPolicy` → `DeleteObject`, `GetObject`, `ListBucket`, `PutObject` on the database bucket plus object path.
      - Ask whether to tighten to least privilege; default to SAM-equivalent permissions.
 
-6. **Data loss protection**
+1. **Data loss protection**
+
    - *Question:* Which resources must survive a Terraform destroy?
    - *Recommendation:* Apply `lifecycle { prevent_destroy = true }` to any resource that had `DeletionPolicy: Retain` in SAM (usually S3 buckets and the DynamoDB table). Keep it off transient compute resources.
 
-7. **EventBridge and DLQ wiring**
+1. **EventBridge and DLQ wiring**
+
    - *Question:* How is the Lambda trigger wired?
    - *Recommendation:*
      - `aws_s3_bucket_notification` with `eventbridge = true` on the trigger bucket.
@@ -110,7 +117,8 @@ Use this tree to shorten the grilling session. The recommended answers are the d
      - `aws_lambda_permission` allowing `events.amazonaws.com` to invoke the function.
      - Make `aws_cloudwatch_event_target` depend on the Lambda permission to avoid missing-permission races.
 
-8. **Observability**
+1. **Observability**
+
    - *Question:* What outputs and logging are needed?
    - *Recommendation:*
      - Reproduce SAM’s outputs (`bucket_name`, `database_bucket_name`, `table_name`).
@@ -120,7 +128,7 @@ Use this tree to shorten the grilling session. The recommended answers are the d
 ## Resource mapping cheat sheet
 
 | SAM / CloudFormation | Terraform resources | Notes |
-|---|---|---|
+| -- | -- | -- |
 | `AWS::S3::Bucket` (with lifecycle) | `aws_s3_bucket`, `aws_s3_bucket_versioning`, `aws_s3_bucket_public_access_block`, `aws_s3_bucket_lifecycle_configuration` | Lifecycle uses `filter { prefix = "" }` for whole-bucket rules. |
 | `AWS::S3::Bucket` (EventBridge notification) | `aws_s3_bucket_notification` with `eventbridge = true` | SAM puts the EventBridge flag on the bucket; Terraform splits it out. |
 | `AWS::DynamoDB::Table` | `aws_dynamodb_table` | Use `billing_mode = "PAY_PER_REQUEST"`, `stream_enabled`, `point_in_time_recovery`, GSIs with `global_secondary_index`. |
@@ -137,14 +145,14 @@ Use this tree to shorten the grilling session. The recommended answers are the d
 A single build-and-apply script should:
 
 1. Locate the repo root by walking up from its own directory until `Cargo.toml` is found, so it works whether it lives at the project root or in `scripts/`.
-2. Verify tools: `cargo`, `cargo-lambda` binary on PATH, `zig`, `terraform`, `aws`.
-3. Verify AWS identity with the configured profile.
-4. Build the zip:
+1. Verify tools: `cargo`, `cargo-lambda` binary on PATH, `zig`, `terraform`, `aws`.
+1. Verify AWS identity with the configured profile.
+1. Build the zip:
    ```bash
    cargo lambda build --release --bin <binary-name> --target aarch64-unknown-linux-gnu --output-format zip
    ```
-5. Initialize Terraform if needed.
-6. Run `terraform apply`, passing any extra CLI arguments through (e.g., `-auto-approve`).
+1. Initialize Terraform if needed.
+1. Run `terraform apply`, passing any extra CLI arguments through (e.g., `-auto-approve`).
 
 Store the zip path in a Terraform variable or local default such as `../target/lambda/<binary>/bootstrap.zip` relative to the `terraform/` directory.
 

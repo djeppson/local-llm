@@ -6,11 +6,11 @@ NIST finalized FIPS 203/204/205 in 2024. Federal deadline: **2030** (KEM), **203
 
 ## Target Standards
 
-| FIPS | Scheme             | Replaces                                                | Typical use                            |
-| ---- | ------------------ | ------------------------------------------------------- | -------------------------------------- |
-| 203  | ML-KEM (Kyber)     | X25519 / ECDH KEMs                                      | TLS key exchange, KMS envelope keys    |
-| 204  | ML-DSA (Dilithium) | ECDSA / RSA-PSS                                         | Document signing, code signing, S/MIME |
-| 205  | SLH-DSA (SPHINCS+) | ECDSA (when sig size matters less than security margin) | Long-lived certs, firmware signing     |
+| FIPS | Scheme | Replaces | Typical use |
+| -- | -- | -- | -- |
+| 203 | ML-KEM (Kyber) | X25519 / ECDH KEMs | TLS key exchange, KMS envelope keys |
+| 204 | ML-DSA (Dilithium) | ECDSA / RSA-PSS | Document signing, code signing, S/MIME |
+| 205 | SLH-DSA (SPHINCS+) | ECDSA (when sig size matters less than security margin) | Long-lived certs, firmware signing |
 
 Prefer **hybrid KEM** (classical + ML-KEM, combined via HKDF per NIST's construction) over PQC-only until interoperability is stable.
 
