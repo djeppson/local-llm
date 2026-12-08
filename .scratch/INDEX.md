@@ -1,5 +1,7 @@
 # Handoff Index
 
+- **active** — [handoff-context-hybrid.md](handoff-context-hybrid.md) — context hygiene (2026-12-08, critique arriving from the ia grill session): **hybrid pattern approved** for the AWS posture baseline (ambient guardrail stub in user-wide AGENTS.md + `aws-posture` skill body); Q3 dedupe edits done, uncommitted; user wants the pattern applied to more context areas (scope unset — grill first). **Next: commit Q3 → implement hybrid → grill expansion.**
+
 - **new** — [handoff-image-gen-plan.md](handoff-image-gen-plan.md) — image generation integration (2026-12-01): grill resolved 6 design decisions (chat-driven in Open WebUI; ComfyUI backend; FLUX.1 dev/schnell; manual model management). **Next: research Open WebUI ↔ ComfyUI integration path** — determine if native connection works or if adapter/middleware needed. Cross-platform requirement: must run on AMD ROCm (dj7900) and Apple Metal (future M5 Ultra).
 
 - **new** — [handoff-otel-telemetry.md](handoff-otel-telemetry.md) — **OTel telemetry** (user direction 2026-12-01): "next big step" for the platform — explore OpenCode's native OTel export (the only no-proxy candidate that survived the usage-stats research screen) toward a **local Grafana** container + **AWS CloudWatch** fan-out (hybrid cloud/local). **Next: empirical probe** — what v2.4.2 actually emits (spans/metrics, `gen_ai` conventions, prompt content vs metadata-only) — this gates what may flow to AWS; then grill-me over stack size / CloudWatch surface / credential model.
