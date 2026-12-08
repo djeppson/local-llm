@@ -2,6 +2,10 @@
 
 > `local-llm` repository caution: The `local-llm` repository maintains this system prompt, skill definitions, and other `opencode` settings. Mid-session edits can trigger immediate reloads making provisional rules the immediate active set - proposed edits **must** be raised to the user before they are persisted.
 
+## Environment baseline (this machine)
+
+Agent sessions here run **inside a container** — the container server owns sessions and tool execution; the host TUI is a thin client. Container fingerprints (uid 0, path bridge, ephemeral tmpfs, no SSH) are by design; topology, isolation model, and standing rules: `local-llm/docs/opencode-container.md`. Check the `local-llm` knowledge base before re-deriving or troubleshooting from first principles.
+
 ## Precedence Ladder
 
 When instructions disagree, this order decides: **mode/harness constraints** (enforced by the tooling) → your message in the current session → this repo's `AGENTS.md` → this user-wide `AGENTS.md` → skills → defaults. The "It is ok to ask" rule applies: a clash the ladder can't cleanly resolve gets raised to the user, not silently picked.
