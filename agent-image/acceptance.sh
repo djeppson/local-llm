@@ -33,6 +33,7 @@ podman run --rm --entrypoint "" "${IMAGE}" sh -c '
   git --version
   cargo --version
   rustc --version
+  rustup --version
   cargo clippy --version
   cargo fmt --version
   mdformat --version

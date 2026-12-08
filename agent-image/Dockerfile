@@ -14,7 +14,7 @@ FROM ghcr.io/anomalyco/opencode:${OPENCODE_VERSION}
 # command. Acceptance/one-off runs override with --entrypoint.
 #
 #   bash                 real shell (base has busybox sh only)
-#   curl                 rustup bootstrap
+#   curl                 fetches the checksum-pinned rustup-init (Rust section)
 #   git                  repo work (fetch/push deferred — no SSH in container)
 #   python3 py3-virtualenv  venv-managed python tools (mdformat/yamllint +
 #                            awscli fallback below); py3-pip dropped — the
@@ -58,9 +58,25 @@ RUN pip install --no-cache-dir mdformat yamllint
 # plain `cargo build` yields static musl binaries (what acceptance.sh checks).
 # clippy/rustfmt added explicitly: the repo quality gates use them and the
 # minimal profile omits them.
+#
+# Install: checksum-verified rustup-init — the same pattern rust-lang/docker-rust
+# uses to build every official rust image (no `curl | sh`). Fetch the pinned
+# installer from the immutable archive/<rustup-version>/ URL (`dist/` tracks
+# latest and would silently drift), sha256-sum against the hash below
+# (fail-closed), then execute. Two independent version axes: rustup-init's
+# version keys the archive path; RUST_VERSION pins the toolchain. Bump both
+# deliberately; RUSTUP_INIT_SHA256 must match the upstream sidecar:
+# https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/x86_64-unknown-linux-musl/rustup-init.sha256
 ARG RUST_VERSION=1.100.1
+ARG RUSTUP_VERSION=1.29.3
+# rustup-init 1.29.3, x86_64-unknown-linux-musl (sidecar-verified 2026-12-08)
+ARG RUSTUP_INIT_SHA256=1552169aba2836777136ccff7a381e95c17233b5d8250cd5e10ae3cb971bfcfc
 ENV RUSTUP_HOME=/root/.rustup CARGO_HOME=/root/.cargo
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-      | sh -s -- -y --default-toolchain ${RUST_VERSION} --profile minimal \
+RUN curl --proto '=https' --tlsv1.2 -sSf \
+      -o /tmp/rustup-init \
+      "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/x86_64-unknown-linux-musl/rustup-init" \
+    && echo "${RUSTUP_INIT_SHA256}  /tmp/rustup-init" | sha256sum -c - \
+    && /tmp/rustup-init -y --default-toolchain ${RUST_VERSION} --profile minimal --no-modify-path \
+    && rm /tmp/rustup-init \
     && /root/.cargo/bin/rustup component add clippy rustfmt
 ENV PATH=/root/.cargo/bin:${PATH}

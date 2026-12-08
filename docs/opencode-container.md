@@ -47,6 +47,7 @@ Container + mounts **is** the isolation unit: OpenCode's own model is in-process
 
 - Base pinned `ghcr.io/anomalyco/opencode:2.4.4` — explicit tag, never `latest` (it tracks a stale V1, 1.19.6). Bump = one-line `OPENCODE_VERSION` edit + rebuild + `acceptance.sh`.
 - In-image rustup default host triple is `x86_64-unknown-linux-musl` and the **only** installed target — plain `cargo build` can only yield musl statics (neither repo carries a `.cargo/config.toml`). Rust pinned 1.100.1; edition 2024 (critter) needs ≥ 1.85.
+- Rust install is a checksum-verified `rustup-init` (no `curl | sh`): pinned `RUSTUP_VERSION`/`RUSTUP_INIT_SHA256` ARGs, immutable `archive/` URL, `sha256sum -c` fail-closed — the same pattern rust-lang/docker-rust uses for every official image. Bumps are deliberate edits; the hash must match the upstream sidecar (URL in the Dockerfile comment). `acceptance.sh` gate 0 checks `rustup --version` as a drift tripwire.
 - Alpine's python3 has no ensurepip and no package provides one — `python3 -m venv` can never work in-image; the venv (`/opt/venv`, first on PATH) is built by apk's `py3-virtualenv`, which seeds pip from bundled wheels (offline).
 - aws-cli: Alpine package (v2) with a pip fallback through the venv.
 - Acceptance gates: gate 0 tooling; `critter` + `ia` build **and test** in-image; produced binaries statically linked against musl; host repo trees clean post-run (`CARGO_TARGET_DIR` keeps artifacts off the mounts).
