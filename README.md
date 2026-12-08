@@ -56,6 +56,21 @@ These services provide a complete self-hosted local AI productivity solution
 - Note: Endpoints are static and should remain consistent unless configuration changes
 - Test endpoints in any order - clearly identify which ones fail to quickly diagnose service issues
 
+## Troubleshooting
+
+This is a primary workstation: failures are noticed immediately by the user, who is the first-line monitor. When the LLM is unavailable, triage in this order; deep dives live in the per-service docs.
+
+### LLM unavailable (Ollama `:11434`)
+
+1. **API unreachable** — `podman compose ps`: is the `ollama` container up? Real restart: `podman compose restart ollama`. (`systemctl --user restart local-llm` re-runs `podman compose up -d` — idempotent: unchanged running containers are left alone.)
+1. **API up but inference 100% CPU / slow** — GPU fallback or wrong GPU. Identity over indices; full triage in [`docs/ollama.md`](./docs/ollama.md) § Gotchas. Quick check: `podman logs ollama 2>&1 | grep -iE 'discover|offload|vram' | tail -20` — expect `offloaded 42/42 layers to GPU` and `using device ROCm0 (AMD Radeon RX 7900 XTX) (0000:03:00.0)`; then `curl -s localhost:11434/api/ps | jq '.models[] | {name,size_vram}'` — `size_vram: 0` = CPU fallback (idle models unload after `OLLAMA_KEEP_ALIVE=30m`, so force a small generation first).
+1. **GPU absent after a kernel upgrade** — DRI renumbering is expected (`card0` may vanish; 2026-12-07 incident). The whole-directory `/dev/dri` bind is numbering-agnostic by design — never pin `cardN`/`renderD128` in config. If the GPU does not come back after a reboot: host-side `ls -l /dev/dri /dev/kfd` (the container's GPU access rides on the world bits `666` of `/dev/kfd` + `renderD*`), then `journalctl -k -b0 | grep -iE 'amdgpu|simpledrm'`. Never retry `amdgpu runpm=0`/`dpm=0` — it froze the system at boot.
+
+### Other services
+
+- **Open WebUI** (`:8080`) and **SearXNG** (`:8411`) — same `local-llm` stack: `podman compose ps` → `podman compose restart open-webui` / `podman compose restart core` (SearXNG's compose service name is `core`). SearXNG's live config is [`core-config/settings.yml`](./core-config/settings.yml), bind-mounted into the container.
+- **nginx/TLS** (`:443` → Open WebUI) — system unit: `sudo systemctl restart nginx-local`; TLS renewal is manual — [`nginx-local/README.md`](./nginx-local/README.md).
+
 ## Resources
 
 - [SearXNG Documentation](https://docs.searxng.org/)

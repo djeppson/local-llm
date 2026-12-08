@@ -1,11 +1,11 @@
 # Ollama on dj7900
 
-How Ollama is set up on the primary LLM host. Verified live 2026-12-05.
+How Ollama is set up on the primary LLM host. Verified live 2026-12-05; DRI/GPU facts re-verified 2026-12-07.
 
 ## TL;DR
 
 - **What** — Ollama serving local GGUF models (official image, ROCm build)
-- **How it runs** — `ollama` service in the `local-llm` podman compose stack (`docker.io/ollama/ollama:0.40.19-rocm`), started by the user unit `local-llm`; the legacy system unit is **disabled**
+- **How it runs** — `ollama` service in the `local-llm` podman compose stack (`docker.io/ollama/ollama:0.40.22-rc0-rocm`), started by the user unit `local-llm`; the legacy system unit is **disabled**
 - **Bind** — `127.0.0.1:11434` (loopback only; not reachable over the LAN)
 - **GPU** — Radeon RX 7900 XTX (gfx1100) via ROCm, `HIP_VISIBLE_DEVICES=0`; gfx1100 is supported natively, no `HSA_OVERRIDE_GFX_VERSION` needed
 - **Tuning** — `OLLAMA_KV_CACHE_TYPE=q4_0`, `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_CONTEXT_LENGTH=96000`, `OLLAMA_KEEP_ALIVE=30m` (set in the compose service)
@@ -14,7 +14,7 @@ How Ollama is set up on the primary LLM host. Verified live 2026-12-05.
 
 ## Runtime
 
-The `ollama` service in [`podman-compose.yml`](../podman-compose.yml) (project `local-llm`, started by the user unit `local-llm`): pinned image `docker.io/ollama/ollama:0.40.19-rocm`, bridge network publishing `127.0.0.1:11434:11434`, GPU device nodes `/dev/kfd` + `/dev/dri`, `seccomp=unconfined` (documented ROCm requirement), `shm_size: 16g`.
+The `ollama` service in [`podman-compose.yml`](../podman-compose.yml) (project `local-llm`, started by the user unit `local-llm`): pinned image `docker.io/ollama/ollama:0.40.22-rc0-rocm`, bridge network publishing `127.0.0.1:11434:11434`, GPU device nodes `/dev/kfd` + `/dev/dri`, `seccomp=unconfined` (documented ROCm requirement), `shm_size: 16g`.
 
 **Store-knob gotcha:** the image bakes in `ENV OLLAMA_MODELS=/root/.ollama/models`, which **wins over `OLLAMA_HOME`**. The compose service therefore sets `OLLAMA_MODELS=/var/lib/ollama/.ollama/models` explicitly. Verify against the startup env map in the container log, not the compose file — a first-cutover bug silently used an empty in-layer store (see Install history).
 
@@ -58,5 +58,8 @@ References:
 
 - **Do not** bind to `0.0.0.0` or open firewalld ports for Ollama on this host. An earlier notes guide documented that layout (`/etc/systemd/system/...`, `0.0.0.0:11434`, firewalld `11434/tcp`) — it is **stale and reverted**. The service is loopback-only by design. LAN access for Open WebUI is handled by Open WebUI's host networking + nginx, not by Ollama's bind.
 - **Do not attempt to disable amdgpu power management** (`runpm=0`/`dpm=0`) — it froze the system at boot on this board. See [`machine/dj7900/system-summary.md`](../machine/dj7900/system-summary.md).
+- **Kernel upgrades can renumber DRI cards; never pin `cardN`/`renderD128` in config.** On 2026-12-07 the `6.18.25-1-lts` → `7.3.6-arch1-1` kernel upgrade brought the amdgpu cards up as `card1` (03:00.0, XTX) / `card2` (12:00.0, iGPU) with no `card0` node present (kernel log: `simpledrm` claims DRM minor 0). The failing morning config and the working config were byte-identical (git-verified): the failure was state-dependent, not config-dependent. The whole-directory `/dev/dri` bind in compose is numbering-agnostic by design — keep it; a specific-device bind experiment during the incident (`card1`+`renderD128`) did not restore the GPU and was reverted.
+- **Triage for "inference suddenly 100% CPU": identity over indices.** `podman logs ollama 2>&1 | grep -iE 'discover|offload|vram' | tail -20` — look for `found N ROCm devices`, `offloaded X/X layers to GPU`, and the runner line `using device ROCm0 (AMD Radeon RX 7900 XTX) (0000:03:00.0)`; then `curl -s localhost:11434/api/ps | jq '.models[] | {name,size_vram}'` (`size_vram: 0` = CPU fallback); then host-side `ls -l /dev/dri /dev/kfd` + `journalctl -k -b0 | grep -iE 'amdgpu|simpledrm'`. The Raphael iGPU is HSA/KFD-visible, so "a GPU is in use" ≠ "the XTX is in use" — confirm identity (name/PCI address), never card numbers.
+- **The container's GPU access rides on world-writable device nodes.** `/dev/kfd` + `/dev/dri/renderD*` are `666 root:render` on this host (verified 2026-12-04, re-verified 2026-12-07); `jeppson` is in neither `video` nor `render`, and `card1/card2` are `660 root:video` — irrelevant to Ollama, which needs `/dev/kfd` (+ render nodes), not the primary card nodes. If the world bits on kfd/renderD ever disappear, Ollama silently falls back to CPU.
 - The `llama-server` process Ollama spawns (on an ephemeral port, e.g. `:39299` at the time of observation) is the bundled runner, not a standalone server. (A standalone `llama-server.service` unit was trialed 2026-11-17 and removed 2026-11-21 when the standalone llama.cpp track was abandoned; Ollama is the sole GGUF runner on this host.)
 - **Store ownership is `jeppson` (uid 1000) by design — do not chown it back to `ollama` (957).** Rootless podman on this host cannot write files owned by host uids outside the mapped range (`/etc/subuid`: `jeppson:100000:65536` ⇒ container uid N ↔ host uid 99999+N; even container root lacks the DAC override across that owner's user-namespace boundary — proven by direct test 2026-12-05). Reverting the ownership breaks the container's writes; only the § Runtime rollback procedure does it first, deliberately, to hand the store back to the host unit.
