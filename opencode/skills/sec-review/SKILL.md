@@ -8,12 +8,12 @@ Supervise a security review of development artifacts. One subagent per area, spa
 
 ## Area skills (hidden — load by ID only)
 
-| Report order | Area                                    | Skill ID (load with the `skill` tool) |
-| ------------ | --------------------------------------- | ------------------------------------- |
-| 1            | Credentials & secrets (SE)              | `sec-review-se`                       |
-| 2            | Network / SSH exposure (NE)             | `sec-review-ne`                       |
-| 3            | Code unsafe patterns (CP)               | `sec-review-cp`                       |
-| 4            | Trust surface / social-engineering (SO) | `sec-review-so`                       |
+| Report order | Area | Skill ID (load with the `skill` tool) |
+| -- | -- | -- |
+| 1 | Credentials & secrets (SE) | `sec-review-se` |
+| 2 | Network / SSH exposure (NE) | `sec-review-ne` |
+| 3 | Code unsafe patterns (CP) | `sec-review-cp` |
+| 4 | Trust surface / social-engineering (SO) | `sec-review-so` |
 
 The area skills set `opencode/autoinvoke: false`: they are not advertised in the model's available list and are loadable only by explicit ID — by this skill's procedure, or by the user mentioning one directly.
 
@@ -70,11 +70,11 @@ FINDINGS: NONE
 
 ## Severity table (aligned to CVSS severity categories — authoritative lookup, no judgment)
 
-| Severity     | Behavior                                                   |
-| ------------ | ---------------------------------------------------------- |
-| **Critical** | Hard stop → ESCALATE                                       |
-| **High**     | Advisory, highlighted (mitigation or user decision needed) |
-| **Low**      | Advisory note (informational)                              |
+| Severity | Behavior |
+| -- | -- |
+| **Critical** | Hard stop → ESCALATE |
+| **High** | Advisory, highlighted (mitigation or user decision needed) |
+| **Low** | Advisory note (informational) |
 
 CWE anchors are topic references carried in each item's text, not a separate axis. Area skills additionally carry published anchors — OWASP Agentic Top 10 (`ASIxx`), OWASP AISVS (`C9.x`), the 2026 joint-agency guidance *Careful Adoption of Agentic AI Services*, NIST SSDF (SP 800-218) — which serve the same role: topic references, looked up rather than judged. MITRE ATLAS is the adversarial-technique taxonomy OWASP maps those entries to.
 

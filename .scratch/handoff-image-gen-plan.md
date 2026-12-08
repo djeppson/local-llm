@@ -1,7 +1,7 @@
 # Handoff: Image Generation Integration Plan
 
-**Status:** new  
-**Created:** 2026-12-01  
+**Status:** new\
+**Created:** 2026-12-01\
 **Focus:** Research Open WebUI ↔ ComfyUI integration path for local image generation
 
 ## Context
@@ -11,7 +11,7 @@ User wants to add Stable Diffusion / image generation capability to the local LL
 ## Decisions Resolved (via grill-me)
 
 | Decision | Choice | Rationale |
-|----------|--------|-----------|
+| -- | -- | -- |
 | **Interaction model** | Chat-driven (in Open WebUI) | "Less engineering, more play" — stay in existing chat flow |
 | **Backend** | Dedicated inference container (API mode) | Clean separation, no UI baggage |
 | **Engine** | ComfyUI | Best cross-platform support (ROCm + Metal), runs in API mode |
@@ -24,27 +24,32 @@ Key insight: ComfyUI API is workflow-based (POST JSON workflow), while Open WebU
 ## Next Steps
 
 1. **Research Open WebUI image generation integration**
+
    - How does Open WebUI's native image generation work? (Settings → Images)
    - What API format does it expect?
    - Does it support custom endpoints, or only specific providers?
 
-2. **Research ComfyUI API**
+1. **Research ComfyUI API**
+
    - How does ComfyUI expose its API?
    - What does a generation request look like (workflow JSON structure)?
    - Is there an existing OpenAI-compatible adapter for ComfyUI?
 
-3. **Determine integration approach**
+1. **Determine integration approach**
+
    - If direct: configure Open WebUI to point at ComfyUI
    - If adapter needed: evaluate existing bridges (e.g., `comfyui-api` wrappers) or design a lightweight middleware container
    - Document the workflow for FLUX dev/schnell selection (how to switch variants)
 
-4. **Draft deployment plan**
+1. **Draft deployment plan**
+
    - New service in `podman-compose.yml` for ComfyUI container
    - `comfyui-models/` directory (gitignored) for FLUX weights
    - Platform-specific launch flags (ROCm on dj7900, Metal on future M5 Ultra)
    - Config changes in Open WebUI to wire it up
 
-5. **Verify on dj7900 first**
+1. **Verify on dj7900 first**
+
    - Test FLUX model download and local inference
    - Confirm Open WebUI can trigger generation
    - Test chat-driven iteration flow

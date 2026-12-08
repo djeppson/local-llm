@@ -16,17 +16,17 @@ opencode stats --days 30 --cost --models --json   # machine-readable window for 
 
 ## Command reference
 
-| Flag                              | Effect                                                                                                                                                                                |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--days N`                        | Rolling window of the last N days; `--days 0` = calendar today. "Last 24 hours" = `--days 1`, "today" = `--days 0` — the two diverge across midnight, so state which you're reporting |
-| `--year YYYY`                     | Calendar year                                                                                                                                                                         |
-| `--all`                           | Lifetime                                                                                                                                                                              |
-| `--project .` or `--project <id>` | Restrict to one project                                                                                                                                                               |
-| `--models`                        | Per-model table: tokens, steps, cost                                                                                                                                                  |
-| `--cost`                          | Cost & tokens section (includes `cached input` %)                                                                                                                                     |
-| `--tools`                         | Tool reliability (calls, failures, P50 durations)                                                                                                                                     |
-| `--limit N`                       | Rows shown in detailed sections                                                                                                                                                       |
-| `--json`                          | Single JSON aggregate; stable shape for scripting                                                                                                                                     |
+| Flag | Effect |
+| -- | -- |
+| `--days N` | Rolling window of the last N days; `--days 0` = calendar today. "Last 24 hours" = `--days 1`, "today" = `--days 0` — the two diverge across midnight, so state which you're reporting |
+| `--year YYYY` | Calendar year |
+| `--all` | Lifetime |
+| `--project .` or `--project <id>` | Restrict to one project |
+| `--models` | Per-model table: tokens, steps, cost |
+| `--cost` | Cost & tokens section (includes `cached input` %) |
+| `--tools` | Tool reliability (calls, failures, P50 durations) |
+| `--limit N` | Rows shown in detailed sections |
+| `--json` | Single JSON aggregate; stable shape for scripting |
 
 Flags combine freely. Windows (`--days` / `--year` / `--all`) are the aggregate time controls, and `--json` embeds a per-day `activity` series (`{date, steps}`) for trends. No monthly grouping; `activity` carries step counts only — for per-day cost, see the escape hatch below.
 
