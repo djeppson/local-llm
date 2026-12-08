@@ -15,6 +15,7 @@ Setup guides and experiment notes for the local LLM stack on [`machine/dj7900/`]
 ## Experiment notes
 
 - [`vllm.md`](./vllm.md) — vLLM trials (GPU + CPU) with benchmark numbers. Kept for the benchmark data; Ollama won for this use case. HF token is read from the environment, never inlined.
+- [`bedrock-glm-cache.md`](./bedrock-glm-cache.md) — why the AWS Bedrock bill for GLM 5 has no cache lines (no cache usage types for this model version; caching implicit/best-effort, visible only on the chat-completions surface, unbilled).
 
 ## Prompts
 
