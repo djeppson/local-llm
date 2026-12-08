@@ -63,7 +63,8 @@ RUN pip install --no-cache-dir mdformat yamllint
 # uses to build every official rust image (no `curl | sh`). Fetch the pinned
 # installer from the immutable archive/<rustup-version>/ URL (`dist/` tracks
 # latest and would silently drift), sha256-sum against the hash below
-# (fail-closed), then execute. Two independent version axes: rustup-init's
+# (fail-closed), mark executable (curl -o writes 0644 — execve needs an x
+# bit, even for root), then execute. Two independent version axes: rustup-init's
 # version keys the archive path; RUST_VERSION pins the toolchain. Bump both
 # deliberately; RUSTUP_INIT_SHA256 must match the upstream sidecar:
 # https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/x86_64-unknown-linux-musl/rustup-init.sha256
@@ -76,6 +77,7 @@ RUN curl --proto '=https' --tlsv1.2 -sSf \
       -o /tmp/rustup-init \
       "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/x86_64-unknown-linux-musl/rustup-init" \
     && echo "${RUSTUP_INIT_SHA256}  /tmp/rustup-init" | sha256sum -c - \
+    && chmod +x /tmp/rustup-init \
     && /tmp/rustup-init -y --default-toolchain ${RUST_VERSION} --profile minimal --no-modify-path \
     && rm /tmp/rustup-init \
     && /root/.cargo/bin/rustup component add clippy rustfmt
