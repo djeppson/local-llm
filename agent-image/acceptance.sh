@@ -42,6 +42,13 @@ podman run --rm --entrypoint "" "${IMAGE}" sh -c '
   printf "| a | b |\n| --- | --- |\n| 1 | 2 |\n" > /tmp/mdformat-check.md
   mdformat --wrap no --compact-tables /tmp/mdformat-check.md
   grep -q "| -- | -- |" /tmp/mdformat-check.md
+  # functional check: SKILL.md-style YAML frontmatter must pass through the
+  # gate untouched (mdformat-frontmatter plugin); without it the --- fence
+  # parses as a thematic break + setext heading and the frontmatter is lost
+  printf -- "---\nname: test-skill\ndescription: frontmatter must survive the gate\n---\n\n# Heading\n\nBody text.\n" > /tmp/mdformat-fm-check.md
+  mdformat --wrap no --compact-tables /tmp/mdformat-fm-check.md
+  grep -q -- "^name: test-skill$" /tmp/mdformat-fm-check.md
+  head -1 /tmp/mdformat-fm-check.md | grep -qx -- "---"
   yamllint --version
   aws --version 2>&1 | head -1
   bash --version | head -1

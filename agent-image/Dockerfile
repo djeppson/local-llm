@@ -9,21 +9,6 @@ FROM ghcr.io/anomalyco/opencode:${OPENCODE_VERSION}
 # declares no dep on it (upstream Alpine bug) — without it `virtualenv` dies.
 RUN apk add --no-cache bash curl git python3 py3-virtualenv py3-packaging build-base musl-dev file
 
-# No ensurepip in Alpine's python3: `python3 -m venv` can't work in-image; the
-# venv comes from apk's py3-virtualenv. First on PATH; ad-hoc installs die on
-# recreate.
-RUN virtualenv /opt/venv
-ENV PATH=/opt/venv/bin:${PATH}
-
-# Host path bridge: the host names repos /home/jeppson/projects/..., compose
-# mounts them at /root/projects/... — this symlink makes those strings resolve.
-RUN mkdir -p /home && ln -s /root /home/jeppson
-
-RUN apk add --no-cache aws-cli || pip install --no-cache-dir awscli
-
-# mdformat-gfm is required: it provides --compact-tables the docs gate passes.
-RUN pip install --no-cache-dir mdformat==1.0.0 mdformat-gfm==1.0.0 yamllint==1.38.0
-
 # Rust bumps are deliberate: RUSTUP_VERSION keys the archive URL, RUST_VERSION
 # pins the toolchain; RUSTUP_INIT_SHA256 must match the upstream sidecar:
 # https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/x86_64-unknown-linux-musl/rustup-init.sha256
@@ -42,3 +27,18 @@ RUN curl --proto '=https' --tlsv1.2 -sSf \
     && rm /tmp/rustup-init \
     && /root/.cargo/bin/rustup component add clippy rustfmt
 ENV PATH=/root/.cargo/bin:${PATH}
+
+# No ensurepip in Alpine's python3: `python3 -m venv` can't work in-image; the
+# venv comes from apk's py3-virtualenv. First on PATH; ad-hoc installs die on
+# recreate.
+RUN virtualenv /opt/venv
+ENV PATH=/opt/venv/bin:${PATH}
+
+# Host path bridge: the host names repos /home/jeppson/projects/..., compose
+# mounts them at /root/projects/... — this symlink makes those strings resolve.
+RUN mkdir -p /home && ln -s /root /home/jeppson
+
+RUN apk add --no-cache aws-cli || pip install --no-cache-dir awscli
+
+# mdformat-gfm is required: it provides --compact-tables the docs gate passes.
+RUN pip install --no-cache-dir mdformat==1.0.0 mdformat-gfm==1.0.0 mdformat-frontmatter==2.2.0 yamllint==1.38.0
