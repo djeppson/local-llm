@@ -44,6 +44,7 @@ Legacy note: older skills in this repo use flat `REFERENCE.md` / `EXAMPLES.md` f
 - **`name`** (required): 1–64 characters, lowercase letters/digits/single hyphens, not starting or ending with a hyphen, and **must match the folder name**.
 - **`description`** (required): max 1024 chars — see trigger guidance below.
 - Optional: `license`; `compatibility` (free text — environment needs); `metadata` (e.g. OpenCode's `opencode/autoinvoke: false` for load-by-ID-only skills); `allowed-tools` (experimental — harness support varies).
+- **Gate interaction — mdformat destroys frontmatter:** plain `mdformat` parses the `---` fence as markdown (thematic break + setext heading) and rewrites the frontmatter away. Verified 2026-12-08 (mdformat 1.0.0 + mdformat-gfm; no `mdformat-frontmatter` plugin installed). Never run the markdown gate over `SKILL.md` files — exclude them from the gate command, or install a frontmatter-aware formatter before gating skill directories.
 
 ## Description Requirements
 

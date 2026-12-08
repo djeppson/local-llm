@@ -85,13 +85,6 @@ Keep the handoff fresh: Agents fail sometimes and valuable research time is lost
 
 ## AWS infrastructure & Agent Tooling
 
-How this org runs AWS work through this agent. Account map: mgmt `djeppson` — org admin, SSO; member `ai` — Bedrock, us-west-2.
+> **AWS posture baseline — load the `aws-posture` skill before any AWS work.** Hard guardrails: agent channel is the `ai-agent` profile only; all other profiles are human-only and require explicit prior user approval; privileged ops are human-applies / agent-verifies. Full body (account map, credential management, organizational authority) lives in the skill.
 
-> **Posture baseline (2026-11-28, user decision) — verify before acting**
-
-- **Agent channel: local AWS CLI, profile `ai-agent` only.** The `ai-agent` profile runs on long-lived, tightly-constrained static credentials scoped to the `ai` account (741297776185). The agent never modifies its own boundaries.
-- **All other profiles are human-only.** Human-controlled profiles are managed via SSO (Identity Center) with a ~1h blast radius (ephemeral ⇒ a leak self-expires). Any use of these profiles needs to be discussed with the user _prior_ to command execution and _must_ be explicitly approved.
-- **Human-applies / agent-verifies.** For privileged operations (SCPs, permission sets, SSO, IAM writes): the agent proposes the exact CLI call; the approval prompt on `aws` CLI calls **is** the review gate. Never assert an AWS action exists without verifying against the local CLI service model (`aws <svc> help`).
-- **Organizational Authority:** The management account (`djeppson`) is the source of truth for organization-wide state (SCPs, account inventory, etc.). When auditing SCPs, check both the account level and the organization root.
-- **Credential management.** SSO sessions expire (~1h). On `ExpiredToken` / `UnrecognizedClient`, advise the user to run `aws sso login --profile <p>` — the CLI then picks up refreshed credentials. The static `ai-agent` credentials do not expire.
 - **OpenCode Continuity:** OpenCode may hot-reload its configuration or restart services mid-session. If you receive a "server restarted" notice, treat it as a soft stop: verify the current state on disk and resume from the last confirmed point.
