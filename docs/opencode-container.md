@@ -1,6 +1,6 @@
 # OpenCode agent container
 
-The OpenCode agent itself runs in the compose stack: container `opencode-agent` (`podman-compose.yml` service `opencode`, derived image in `agent-image/`). Cutover completed 2026-12-06. This note is the durable record of the architecture, the decisions behind it, and the operational findings from the cutover; the working handoff is digested against it.
+The OpenCode agent itself runs in the compose stack: container `opencode-agent` (`podman-compose.yml` service `opencode`, derived image in `agent-image/`). Cutover completed and verified 2026-12-06 (state-dir backup taken; browser-pairing redemption confirmed; reboot-durability confirmed). This note is the durable record of the architecture, the decisions behind it, and the operational findings from the cutover; the working handoff is digested against it.
 
 ## Topology
 
@@ -34,13 +34,13 @@ Container + mounts **is** the isolation unit: OpenCode's own model is in-process
 
 ## Permission posture (observed behavior)
 
-- `external_directory` `*` = **ask** (user reverted deny→ask 2026-12-05 for visibility; settled posture decision pending). Observed 2026-12-06: the ask shape presents a user-declinable TUI prompt; decline = hard abort (`The user declined this tool call`). Live inventory = `opencode.json` (single source of truth per AGENTS.md).
+- `external_directory` `*` = **ask** — settled 2026-12-06 by user decision (keep `*`=ask; the 2026-12-05 deny→ask revert was for visibility). Observed 2026-12-06: the ask shape presents a user-declinable TUI prompt; decline = hard abort (`The user declined this tool call`). Live inventory = `opencode.json` (single source of truth per AGENTS.md).
 - Shell is path-blind regardless of posture: allow rules match command text only (`ls` on a sibling repo ran silently). V2 docs confirm shell external-directory gating is best-effort scanner inference — the mount set is the hard boundary.
 
 ## Browser pairing (operational findings, 2026-12-06)
 
 - CLI `opencode pair` is hard-gated on the managed background service: with the service disabled (the single-writer guard) it errors `Pairing requires the background service; run \`opencode service unset disabled\` first`. The `.zshrc`function's injected`--server`is also rejected by the`pair` subcommand (`Unrecognized flag`) — bypass with `command opencode pair\`.
-- Working route against the container server = server-side API: `POST /api/pair` with Basic auth (`opencode:$OPENCODE_PASSWORD`) → `{"code":…,"expires_in":300}`; redeem via `GET /auth/connect/{code}` (same link shape the CLI prints, retargeted at `:4096`). Issuance confirmed against `:4096`; redemption test pending (see Remaining).
+- Working route against the container server = server-side API: `POST /api/pair` with Basic auth (`opencode:$OPENCODE_PASSWORD`) → `{"code":…,"expires_in":300}`; redeem via `GET /auth/connect/{code}` (same link shape the CLI prints, retargeted at `:4096`). Issuance confirmed against `:4096`; redemption verified 2026-12-06 (200 + token).
 - The Web UI is served by the same server (`GET /` → 200 SPA shell even unauthenticated; API enforces auth, 401 without creds).
 
 ## Image build facts (`agent-image/`)
@@ -63,14 +63,16 @@ Container + mounts **is** the isolation unit: OpenCode's own model is in-process
 
 ## Follow-ons (tracked)
 
-- Nice-to-have tests: state-dir backup confirmation (host-side sqlite online-backup), browser-pairing redemption, reboot-durability check.
-- Settled `external_directory` posture (ask vs deny) — user decision.
 - P4 deferred: Zed ACP integration or documented gap; SSH read-only deploy keys per repo (enables fetch); other credentials (`.hf-cli`, `.gnupg`, `.netrc`); egress proxy upgrade (forward-proxy allowlist via `HTTPS_PROXY`) if the threat model hardens.
 - Host inventory note: `nginx-local` runs **rootful** (conmon paths `/var/lib/containers/...`) while the other four stack containers are rootless (`/home/jeppson/.local/share/containers`) — recorded in `machine/dj7900/containers.md`.
 
 ## Security review record (2026-12-04, PASS)
 
 Complete run, no Critical findings; 6 advisory High findings, all addressed or accepted: SE-2 (credential smoke step — done, identity verified in-container), NE-1 (LAN-reachable bind — resolved: loopback-only `127.0.0.1`), CP-1/CP-2 (dual-writer race, no backup/rollback — resolved by cutover order: host service stopped before container start; backup + rollback procedure written), SE-1 and SO-1 accepted as standing trade-offs above.
+
+## Security review record (2026-12-08, PASS)
+
+Complete 4-area run after the CWE-78 fix (checksum-verified rustup-init): CP/NE/SO clean; SE fired 1 High — the static `ai-agent` credential (SE-1, accepted standing trade-off above), re-firing by wording match. No Critical findings.
 
 ## Rollback (historical — cutover complete)
 
