@@ -1,6 +1,6 @@
 ---
 name: aws-posture
-description: Organization's AWS posture baseline — account map, agent-channel guardrails, credential/SSO handling, human-applies review gate. Use before any AWS work: running aws CLI commands, discussing AWS accounts/credentials/SCP/IAM/SSO, or planning AWS infrastructure changes.
+description: Organization's AWS posture baseline — account map, agent-channel guardrails, credential/SSO handling, human-applies review gate. Use before any AWS work - running aws CLI commands, discussing AWS accounts/credentials/SCP/IAM/SSO, or planning AWS infrastructure changes.
 ---
 
 # AWS Posture Baseline
