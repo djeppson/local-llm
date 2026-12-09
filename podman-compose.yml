@@ -102,6 +102,7 @@ services:
       # Container paths mirror the host's ~/projects layout so the
       # `~/projects/...` instruction paths in opencode.json resolve as-is.
       - ~/projects/local-llm:/root/projects/local-llm
+      - ~/projects/infinity:/root/projects/infinity
       - ~/projects/critter:/root/projects/critter
       - ~/projects/ia:/root/projects/ia
       # Cfg: config surface = this repo's opencode/ dir, RW — the same file
