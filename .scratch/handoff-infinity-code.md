@@ -2,7 +2,7 @@
 
 **Goal:** figure out how to run Infinity Code (Hydro's agentic coding tool, `/home/jeppson/projects/infinity`) in the local-llm stack as an alternative to or augmentation of opencode, with inference from dj7900's Ollama (`:11434`) rather than the default Bedrock. The `ia` project (`/home/jeppson/projects/ia`) is a POC/sandbox for getting familiar with the tooling — its provider wiring is the reference implementation, not the deliverable.
 
-**State:** grilling session in progress (grill-me, one question at a time). Q1 (deployment shape) resolved by user decision. Next: continue grilling the open branches below, then design the compose service.
+**State:** grilling session in progress (grill-me, one question at a time). Q1 (deployment shape) and Q2 (provider home) resolved. Next: image strategy, then remaining branches.
 
 ## What exploration established (facts)
 
@@ -25,10 +25,11 @@
 ## Decisions (grilling)
 
 - **Q1 — deployment shape: APPROVED (user, 2026-12-09).** Daemon runs as a compose service mirroring the opencode-agent pattern: `network_mode: host`, loopback-only binds, per-repo RW mounts, state dir bind-mounted to a host path so the host TUI connects as a thin client over the shared `~/.infinity/daemon.sock`. Host TUI is the primary interface; bundled web UI optional on a non-colliding port (suggested 8081 via `INFINITY_WS_PORT`/`INFINITY_WS_BIND` — not yet fixed).
+- **Q2 — provider home: DECIDED (user, 2026-12-09): (c) new workspace member in `ia`** (e.g. `crates/ia-provider-openai`, generic env-driven OpenAI-compatible). Fork ruled out — extension model is out-of-tree by design; `ia` consumes infinity crates from crates.io (0.2.0, zero path deps), decoupled from the local upstream clone. Reversible → standalone repo later if it grows. Costs accepted: `ia` role grows to "extensions + POCs"; workspace clippy guardrails apply to the new crate.
 
 ## Open branches (grilling queue)
 
-1. **Ollama provider crate** — where it lives (new crate in the `infinity` workspace? separate repo? reuse `ia` code) and how it is registered (`infinity provider install --path` vs hand-written providers.json entry). `ModelEntry` fields to decide: `context_window` (= Ollama `num_ctx`, the trap above), `max_output_tokens`, `supports_image_input`.
+1. **Provider registration + `ModelEntry` fields** (Q2 follow-on) — `infinity provider install --path` vs hand-written providers.json; `context_window` (= Ollama `num_ctx` trap), `max_output_tokens`, `supports_image_input`.
 1. **Repo mount set** — which repos Infinity Code may edit. opencode mounts local-llm, infinity, critter, ia. Sandbox worktrees are created inside mounted repos → host-visible.
 1. **Image strategy** — extend `agent-image/` or a new derived image. Needs: Rust toolchain (build CLI + provider from the local infinity checkout), ripgrep, jj (optional), bubblewrap (Linux sandbox), node (only if bundled web UI).
 1. **Web UI** — include or skip; port; loopback-only per precedent.
