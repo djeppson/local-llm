@@ -79,9 +79,10 @@ services:
   opencode:
     container_name: opencode-agent
     # Derived image (agent-image/Dockerfile): base tag pinned explicitly —
-    # never `latest` (it tracks a stale V1). Bump = edit Dockerfile +
-    # rebuild + acceptance.sh.
-    image: localhost/opencode-agent:2.4.5
+    # never `latest` (it tracks a stale V1). The version lives in
+    # agent-image/OPENCODE_VERSION; ./build.sh rewrites the tag below on
+    # every build. Bump = edit that file + ./build.sh + ./acceptance.sh.
+    image: localhost/opencode-agent:2.5.0
     restart: always
     # Host networking (precedent: open-webui): forced by the Ollama (:11434)
     # and SearXNG (:8411) loopback binds — a bridge container can't reach

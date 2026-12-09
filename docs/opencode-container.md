@@ -45,7 +45,7 @@ Container + mounts **is** the isolation unit: OpenCode's own model is in-process
 
 ## Image build facts (`agent-image/`)
 
-- Base pinned `ghcr.io/anomalyco/opencode:2.4.5` — explicit tag, never `latest` (it tracks a stale V1, 1.19.6). Bump = version edits in `agent-image/{Dockerfile,build.sh,acceptance.sh}` + the `podman-compose.yml` image tag + rebuild + `acceptance.sh`.
+- Base pinned to the explicit tag in `agent-image/OPENCODE_VERSION` — never `latest` (it tracks a stale V1, 1.19.6). Bump = edit that file + `./build.sh` + `./acceptance.sh`; build.sh rewrites the `podman-compose.yml` image tag as part of the build.
 - In-image rustup default host triple is `x86_64-unknown-linux-musl` and the **only** installed target — plain `cargo build` can only yield musl statics (neither repo carries a `.cargo/config.toml`). Rust pinned 1.100.1; edition 2024 (critter) needs ≥ 1.85.
 - Rust install is a checksum-verified `rustup-init` (no `curl | sh`): pinned `RUSTUP_VERSION`/`RUSTUP_INIT_SHA256` ARGs, immutable `archive/` URL, `sha256sum -c` fail-closed — the same pattern rust-lang/docker-rust uses for every official image. Bumps are deliberate edits; the hash must match the upstream sidecar (URL in the Dockerfile comment). `acceptance.sh` gate 0 checks `rustup --version` as a drift tripwire.
 - Alpine's python3 has no ensurepip and no package provides one — `python3 -m venv` can never work in-image; the venv (`/opt/venv`, first on PATH) is built by apk's `py3-virtualenv`, which seeds pip from bundled wheels (offline).

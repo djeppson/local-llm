@@ -1,8 +1,10 @@
 # Agent container image — derived from the official OpenCode image.
 # Long-form rationale: docs/opencode-container.md § "Image build facts".
-# Pinning policy: explicit base tag, never `latest` (tracks a stale V1);
-# bump = deliberate edit here + rebuild + acceptance.sh re-run.
-ARG OPENCODE_VERSION=2.4.5
+# Pinning policy: explicit base tag, never `latest` (tracks a stale V1).
+# The version lives in exactly one place: agent-image/OPENCODE_VERSION.
+# Bump = edit that file + ./build.sh + ./acceptance.sh. No inline default
+# below: a bare `podman build` (no --build-arg) fails, forcing the pinned path.
+ARG OPENCODE_VERSION
 FROM ghcr.io/anomalyco/opencode:${OPENCODE_VERSION}
 
 # py3-packaging: py3-virtualenv 21.3.3 imports `packaging` at load time but
