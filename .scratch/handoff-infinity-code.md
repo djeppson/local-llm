@@ -38,18 +38,18 @@
 
 ## Open items (not grilling branches)
 
-1. **jj identity value** (user deferred): mirror the host convention (`Darren Jeppson <7977144+djeppson@users.noreply.github.com>` — verified as the established identity in local-llm history) vs a distinguishing agent identity. Env-driven, settable anytime; jj warns "can't be pushed to remotes" with an empty identity, so SOMETHING must be set before first push.
-1. **Relation to opencode** — user stance recorded (Q3): possible **replacement**, not just augmentation. Remaining sub-question: resource contention (two agent stacks against the same Ollama; KV-cache/context pressure) — observe once both run; revisit if replacement becomes real.
+1. **jj identity value** (user deferred): mirror the host convention (`Darren Jeppson <7977144+djeppson@users.noreply.github.com>` — verified as the established identity in local-llm history) vs. a distinguishing agent identity. Env-driven, settable anytime; jj warns "can't be pushed to remotes" with an empty identity, so SOMETHING must be set before first push.
+2. **Relation to opencode** — user stance recorded (Q3): possible **replacement**, not just augmentation. Remaining sub-question: resource contention (two agent stacks against the same Ollama; KV-cache/context pressure) — observe once both run; revisit if replacement becomes real.
 
 ## Implementation plan (user to review/refine in a separate session)
 
 Branching protocol applied: extensive + architectural change → new branch off main at the start of implementation (e.g. `infinity-code-integration`). Handoff bookkeeping stays on main.
 
 1. **Provider crate** — `ia/crates/ia-provider-openai` (new workspace member): generic env-driven OpenAI-compatible provider; static env-declared model list (order = daemon default); `context_window` ← Ollama's actual `num_ctx`; `infinity-provider-protocol` dep pinned in lockstep with the daemon version (no wire version negotiation). Env boundary per `ia`'s `IA_*` pattern (envy, read once at construction).
-1. **Image** — `agent-infinity-image/` (mirrors `agent-image/`: Dockerfile, build.sh, acceptance.sh, version-pin file): Alpine pinned tag; multi-stage — build stage: Rust musl toolchain + npm (bundled-web), compiles daemon + provider from staged local sources; runtime stage: static musl binaries, git, ripgrep, bubblewrap, jj (`jujutsu` apk; verify image jj ≥ host jj at build time — fallback `cargo install jj-cli` pinned), ca-certificates. Tag `localhost/infinity-agent:<infinity-commit>`, explicit-pin-never-latest. No layer inheritance from the opencode image.
-1. **Compose service** — `podman-compose.yml`: `network_mode: host`; mounts = same four repos RW (`~/projects/<repo>` → `/root/projects/<repo>`) + `~/.infinity` → `/root/.infinity` (single writer); `tmpfs: /tmp`; env: `INFINITY_WS_PORT=8081`, `INFINITY_WS_BIND=127.0.0.1`, provider env (model list, `IA_INFINITY_CONTEXT_WINDOW`-style knobs mirroring `OLLAMA_CONTEXT_LENGTH=96000`), `JJ_USER`/`JJ_EMAIL` (identity value deferred — open item 1).
-1. **Deploy/verify** (human-applies per standing rule): stop/disable the dj7900 direct infinity daemon (Q8 collision resolution); register provider via `infinity provider install <id> --path ~/projects/ia/crates/ia-provider-openai`; verify per README Testing/Verification (daemon.sock connect, `:8081` web UI, provider health).
-1. **Docs** — README Testing/Verification (8081), live redirect map (new live surfaces: `agent-infinity-image/`, compose service), `docs/opencode-container.md` or a new container doc if the pattern warrants it.
+2. **Image** — `agent-infinity-image/` (mirrors `agent-image/`: Dockerfile, build.sh, acceptance.sh, version-pin file): Alpine pinned tag; multi-stage — build stage: Rust musl toolchain + npm (bundled-web), compiles daemon + provider from staged local sources; runtime stage: static musl binaries, git, ripgrep, bubblewrap, jj (`jujutsu` apk; verify image jj ≥ host jj at build time — fallback `cargo install jj-cli` pinned), ca-certificates. Tag `localhost/infinity-agent:<infinity-commit>`, explicit-pin-never-latest. No layer inheritance from the opencode image.
+3. **Compose service** — `podman-compose.yml`: `network_mode: host`; mounts = same four repos RW (`~/projects/<repo>` → `/root/projects/<repo>`) + `~/.infinity` → `/root/.infinity` (single writer); `tmpfs: /tmp`; env: `INFINITY_WS_PORT=8081`, `INFINITY_WS_BIND=127.0.0.1`, provider env (model list, `IA_INFINITY_CONTEXT_WINDOW`-style knobs mirroring `OLLAMA_CONTEXT_LENGTH=96000`), `JJ_USER`/`JJ_EMAIL` (identity value deferred — open item 1).
+4. **Deploy/verify** (human-applies per standing rule): stop/disable the dj7900 direct infinity daemon (Q8 collision resolution); register provider via `infinity provider install <id> --path ~/projects/ia/crates/ia-provider-openai`; verify per README Testing/Verification (daemon.sock connect, `:8081` web UI, provider health).
+5. **Docs** — README Testing/Verification (8081), live redirect map (new live surfaces: `agent-infinity-image/`, compose service), `docs/opencode-container.md` or a new container doc if the pattern warrants it.
 
 ## Suggested skills
 
@@ -62,3 +62,17 @@ Branching protocol applied: extensive + architectural change → new branch off 
 - `/home/jeppson/projects/infinity` — framework; `docs/docs/infinity-code/model-providers.md`, `docs/docs/infinity-runtime/model-providers.md`, `crates/infinity-provider-{protocol,rig,bedrock}`, `crates/infinity-daemon`, `crates/infinity-agent-cli`.
 - `/home/jeppson/projects/ia` — POC: provider wiring (`crates/ia-core/src/provider.rs`), env boundary (`config.rs`, `IA_*` vars), context-window trap notes in its AGENTS.md.
 - `podman-compose.yml`, `docs/opencode-container.md`, `agent-image/` — live stack + container precedent.
+
+## Grilling Session Summary (2026-12-09)
+
+**Summary:**
+This session served as a "second set of eyes" to stress-test the Infinity Code implementation plan. The discussion focused on the inherent tensions between high-velocity prototype development and the establishment of robust, "production-grade" engineering patterns. The agent's role was challenged to move from a mere executor to a designer of resilient systems.
+
+**Concerns & Open Tensions for Future Grilling:**
+
+- **The Self-Lobotomy Risk:** The tension of granting RW access to the `ia` provider source code. While accepted as a prototype risk, the potential for the agent to corrupt its own communication protocol must be monitored.
+- **Tooling/Complexity Trade-off:** The risk of "MCP-overload," where agent capability becomes overly fragmented across a distributed set of tools.
+- **The "Clippy" Feedback Loop:** The requirement that lifecycle gates provide high-fidelity, actionable error messages (verbatim tool output) rather than vague failures.
+- **The Build Bottleneck:** The friction between rapid iteration and the requirement for musl/Alpine-based static binaries. (Proposed solution: Two-Tiered/Dev-Prod image strategy).
+- **The "Invisible Hand" Problem:** The divergence between an agent's internal model of a file and the actual file on disk caused by automated, "invisible" linting/formatting. (Proposed solution: Agent-driven responsibility via proactive tools).
+- **Blast Radius Management:** Defining the optimal boundary between the agent's "sense of home" (context) and the security requirements of a workstation-based server.
