@@ -1,0 +1,188 @@
+# Infinity Code as a dedicated system user
+
+Run [Hydro Infinity](https://hydro.run) (the Infinity Code agentic coding tool) as a dedicated `infinity-agent` system user on dj7900. The isolation model is **ownership boundaries**: `infinity-agent` cannot read `~jeppson/.aws`, `~jeppson/.ssh`, or anything not explicitly granted — no container, no namespaces. This replaces the abandoned containerization exploration for Infinity (build complexity exceeded the isolation value, and containers fought Infinity's architecture: unix sockets, hardcoded `~/.infinity`, out-of-process providers). The OpenCode agent container is a separate, still-live pattern — see [`opencode-container.md`](opencode-container.md) for contrast, not as a model.
+
+## Topology
+
+- **Daemon** — the `infinity` CLI binary (pinned 0.2.0) hosts the daemon in-process: `infinity daemon` → `run_daemon`. Runs as system user `infinity-agent` via `/etc/systemd/system/infinity-agent.service`; SIGTERM/SIGINT shut it down cleanly (removes sock + pid), so `systemctl restart` is clean. State lives in `/home/infinity-agent/.infinity` (`daemon.sock`, `providers.json`, …).
+- **Provider** — out-of-process child: the daemon spawns `ia-provider-openai` (built from the `ia` repo, `crate-split` branch) per `~infinity-agent/.infinity/providers.json`, with **inherited env** — the unit's `IA_*` variables flow straight through to the provider child, where `ia-core::Config::from_env` is the single env boundary.
+- **Client** — the `infinity` TUI run by `jeppson` connects to the agent's socket through the `~jeppson/.infinity` → `/home/infinity-agent/.infinity` symlink (socket path resolves via `home_dir()`), no sudo for routine ops.
+- **Boundary** — the shared group `infinity`: `infinity-agent`'s primary group; `jeppson` a supplementary member. One mechanism covers repos (setgid + group RW), the socket (unit `UMask=0007` → `0770`), and logs (group `r`). The `ia` platform repo is **read-only** for the group — the agent reads provider source; only the human builds it.
+
+## Decisions implemented here
+
+| # | Decision |
+| -- | -- |
+| Q1 | Single shared group `infinity` (see Topology). |
+| Q1b | `ia` repo is RO for the group (setgid inheritance keeps new files group-readable; group write never granted). |
+| Q2 | Provider built in place by the user (`cargo build --release` in `ia`); binary stays at `ia/target/release/`, group-executable. |
+| Q4 | Agent commits carry the user's jj identity (`JJ_USER`/`JJ_EMAIL` in the unit). Accepted consequence: logs don't distinguish agent from human commits. |
+| Q5 | CLI pinned: `cargo install infinity-agent-cli --version 0.2.0`, installed to a root-owned path the agent cannot write; the `infinity` clone stays pure reference. |
+| Q6 | Fresh state: archive `~jeppson/.infinity` aside; the daemon creates `/home/infinity-agent/.infinity` clean. |
+
+## Deployment (one-time; sudo steps need physical presence)
+
+Run as `jeppson` unless prefixed with `sudo`. Order matters — notes inline.
+
+1. **Stop the existing direct-install daemon** (it fights the managed one over `daemon.sock`):
+
+   ```console
+   infinity daemon stop
+   ```
+
+1. **Create the group and user** (sudo):
+
+   ```console
+   sudo groupadd infinity
+   sudo useradd -r -m -g infinity -s /usr/sbin/nologin infinity-agent
+   sudo usermod -aG infinity jeppson
+   ```
+
+   `-s /usr/sbin/nologin` is deliberate: the daemon needs no interactive shell; humans interact through the TUI as `jeppson`. `usermod` group membership takes effect on **new login** — re-login (or `newgrp infinity`) before the verification steps.
+
+1. **Home traversal + repo access** (sudo). The symlink model requires `jeppson` (via group `infinity`) to traverse `/home/infinity-agent`; `useradd` may create it `700` depending on `HOME_MODE` in `/etc/login.defs`:
+
+   ```console
+   sudo chmod 750 /home/infinity-agent   # rwxr-x--- : group traverse+list
+   ```
+
+   Shared working repos (group RW + setgid inheritance — new files land group `infinity`):
+
+   ```console
+   sudo chgrp -R infinity ~/projects/local-llm ~/projects/infinity ~/projects/critter
+   sudo find ~/projects/local-llm ~/projects/infinity ~/projects/critter -type d -exec chmod g+s {} +
+   sudo chmod -R g+rwX ~/projects/local-llm ~/projects/infinity ~/projects/critter
+   ```
+
+   `ia` — group **read** only (Q1b): setgid keeps inheritance, no group write:
+
+   ```console
+   sudo chgrp -R infinity ~/projects/ia
+   sudo find ~/projects/ia -type d -exec chmod g+s {} +
+   sudo chmod -R g+rX ~/projects/ia
+   ```
+
+   **umask discipline:** files `jeppson` creates in the shared repos that the agent must *write* need group-write — `jeppson`'s shell umask must be `002` there (or globally). Default ACLs (`setfacl -d -m g::rw …`) are a discipline-free alternative if this ever bites (see Follow-ups).
+
+1. **Install the pinned CLI** (Q5). `bundled-web` needs node on the host at install time — check `node --version` first. Install as `jeppson` (cargo cache stays in `jeppson`'s home, so version rollback is a normal `cargo install` away), then copy the binary to a root-owned path the agent cannot write:
+
+   ```console
+   cargo install infinity-agent-cli --version 0.2.0 --features bundled-web
+   sudo install -m 755 -o root -g root ~/.cargo/bin/infinity /usr/local/bin/infinity
+   ```
+
+   Version discipline: TUI client and daemon must stay the same version — after any future `cargo install` upgrade, re-copy to `/usr/local/bin` and `sudo systemctl restart infinity-agent`.
+
+1. **Build the provider** in `ia` (Q2):
+
+   ```console
+   cd ~/projects/ia && cargo build --release
+   ```
+
+   The binary lands at `~/projects/ia/target/release/ia-provider-openai`, world-executable under a `022` umask. The daemon (as `infinity-agent`) must be able to **traverse** to it: `sudo -u infinity-agent test -x ~/projects/ia/target/release/ia-provider-openai && echo OK`. If that fails, the gap is `/home/jeppson` itself (typically `750`/`700`): `sudo chmod o+x /home/jeppson` — traversal only, no listing.
+
+1. **State** (Q6). Archive the old direct-install state, pre-create the agent's state dir + `providers.json` **before first start** (the daemon refuses to start without `providers.json`; pre-creating avoids the chicken-and-egg with the daemon-created home):
+
+   ```console
+   mv ~/.infinity ~/.infinity.pre-infinity-agent
+   sudo -u infinity-agent mkdir -p /home/infinity-agent/.infinity
+   sudo -u infinity-agent sh -c 'cat > /home/infinity-agent/.infinity/providers.json' <<'JSON'
+   {
+     "ollama": {
+       "command": ["/home/jeppson/projects/ia/target/release/ia-provider-openai"]
+     }
+   }
+   JSON
+   sudo chown infinity-agent:infinity /home/infinity-agent/.infinity /home/infinity-agent/.infinity/providers.json
+   sudo chmod 770 /home/infinity-agent/.infinity
+   sudo chmod 660 /home/infinity-agent/.infinity/providers.json
+   ln -s /home/infinity-agent/.infinity ~/.infinity
+   ```
+
+   The `providers.json` shape is the published-0.2.0 contract: a JSON object mapping provider id → `{"command": [...]}`; hand-written entries need **no** `crate_name` (`infinity provider install` exists as the managed alternative). Provider id `ollama` is arbitrary — it is what the TUI shows next to the model.
+
+1. **Install and start the unit** (sudo) — contents in the next section; then:
+
+   ```console
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now infinity-agent.service
+   ```
+
+1. **Verify** (checklist below). After the unit exists on the host, expose it for audit per the repo pattern: `ln -s /etc/systemd/system/infinity-agent.service <repo-root>/infinity-agent.service` (root-level symlink, like `nginx-local.service`).
+
+## Unit file — `/etc/systemd/system/infinity-agent.service`
+
+```ini
+[Unit]
+Description=Infinity Code daemon — agentic coding runtime (user: infinity-agent)
+Documentation=file:///home/jeppson/projects/local-llm/docs/infinity-agent-user.md
+After=network.target
+
+[Service]
+User=infinity-agent
+Group=infinity
+UMask=0007
+WorkingDirectory=/home/infinity-agent
+ExecStart=/usr/local/bin/infinity daemon
+Restart=on-failure
+
+# Daemon knobs (default WS port is 8080 — taken by Open WebUI).
+Environment=INFINITY_WS_PORT=8081
+Environment=INFINITY_WS_BIND=127.0.0.1
+
+# Provider knobs — read once by ia-core::Config::from_env in the
+# ia-provider-openai child; the daemon spawns providers with inherited env.
+# IA_CONTEXT_WINDOW must track Ollama's actual num_ctx (compaction hook):
+# keep it equal to OLLAMA_CONTEXT_LENGTH in podman-compose.yml.
+Environment=IA_BASE_URL=http://127.0.0.1:11434/v1
+Environment=IA_MODEL_ID=qwen4:35b-a3b
+Environment=IA_CONTEXT_WINDOW=96000
+Environment=IA_LOG=warn
+Environment=IA_RUNTIME_LOG=warn
+
+# jj identity for commits the agent makes (Q4: the user's identity).
+Environment=JJ_USER=Darren Jeppson
+Environment=JJ_EMAIL=7977144+djeppson@users.noreply.github.com
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`UMask=0007` is the socket lever: unix-socket `connect()` requires **write** permission, and `infinity-daemon` binds with no chmod — mode is purely `0777 & ~umask` → `0770` → group-writable → `jeppson` (supplementary member of `infinity`) connects without sudo.
+
+## Verification
+
+After a (re)login as `jeppson` (group membership is active):
+
+- `systemctl status infinity-agent` — active (running); `journalctl -u infinity-agent -n 20` — websocket listener line, provider loaded.
+- `ls -l /home/infinity-agent/.infinity/daemon.sock` — `srwxrwx---` (`0770`).
+- `infinity` (TUI as `jeppson`) — connects through the symlink, model list shows `qwen4:35b-a3b`; run a task end-to-end.
+- `ss -ltnp | grep 8081` — daemon WS surface listening on loopback only.
+- `pgrep -a -u infinity-agent` — exactly one `infinity daemon` + the spawned `ia-provider-openai`; `pgrep -a -u jeppson` — only the TUI client, **no rogue daemon** (a bare `infinity` run as `jeppson` with no reachable socket auto-spawns a daemon over `daemon.sock` — keep the unit running so that path never fires).
+- Agent commits carry `Darren Jeppson <7977144+djeppson@users.noreply.github.com>` (accepted consequence, Q4).
+- Full endpoint posture: this repo's README → **Testing/Verification** (Ollama `:11434`, Open WebUI `:8080`, SearXNG `:8411` unaffected by this deployment).
+
+## Rollback
+
+```console
+sudo systemctl disable --now infinity-agent.service
+rm ~/.infinity                                  # the symlink
+mv ~/.infinity.pre-infinity-agent ~/.infinity    # restore the old direct-install state
+```
+
+The old direct-install daemon can then run as `jeppson` exactly as before (a bare `infinity` auto-spawns it). The `infinity-agent` user/group may stay (inert) or be removed later (`sudo userdel infinity-agent; sudo groupdel infinity` after removing `jeppson` from the group).
+
+## Traps
+
+- **CWD-relative state:** the CLI creates `.infinity/cli.log` (or `acp.log`) relative to CWD for non-daemon commands — `WorkingDirectory=/home/infinity-agent` keeps them out of random shells' CWDs. A bare `infinity` run by `jeppson` from any CWD drops a `.infinity/` dir there; harmless, but notice it when triaging.
+- **Rogue daemon:** two daemons fight over `daemon.sock` — stop the direct-install one before deploying; keep the unit enabled so the TUI never auto-spawns a rival.
+- **Socket permissions:** connect() requires write on the socket; if `jeppson` gets `EACCES`, check `UMask=0007` is actually applied (`systemctl show infinity-agent -p UMask`) and that group membership is active in the current session (re-login after `usermod`).
+- **Context window:** `IA_CONTEXT_WINDOW` is the compaction (~¾) hook — declare Ollama's **actual** `num_ctx`, not the model's theoretical max. It must track `OLLAMA_CONTEXT_LENGTH` in `podman-compose.yml`; change one, change both.
+- **Version skew:** TUI and daemon must be the same `infinity` version; re-copy to `/usr/local/bin` after any upgrade.
+- **`providers.json` is mandatory:** the daemon refuses to start without it; pre-create it before first start (see the **State** deployment step).
+
+## Follow-ups (optional, not blocking)
+
+- systemd hardening on the unit (`NoNewPrivileges=`, `ProtectSystem=`, `PrivateTmp=`, `ReadWritePaths=`) — the ownership boundary is the isolation model today; sandboxing is a later increment that must not break the socket/symlink paths.
+- Default ACLs instead of umask discipline for the shared repos (`setfacl -d -m g::rw …` + mask) — removes the human-factor trap.
+- A `machine/dj7900/` inventory entry once deployed (hardware/notes pattern).
