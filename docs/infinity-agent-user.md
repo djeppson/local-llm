@@ -134,7 +134,7 @@ Environment=IA_LOG=warn
 Environment=IA_RUNTIME_LOG=warn
 
 # jj identity for commits the agent makes (Q4: the user's identity).
-Environment=JJ_USER=Darren Jeppson
+Environment="JJ_USER=Darren Jeppson"
 Environment=JJ_EMAIL=7977144+djeppson@users.noreply.github.com
 
 [Install]
@@ -155,6 +155,8 @@ After a (re)login as `jeppson` (group membership is active):
 - Agent commits carry `Darren Jeppson <7977144+djeppson@users.noreply.github.com>` (accepted consequence, Q4).
 - Full endpoint posture: this repo's README → **Testing/Verification** (Ollama `:11434`, Open WebUI `:8080`, SearXNG `:8411` unaffected by this deployment).
 
+**Verified on dj7900, 2026-12-11:** unit active; journal clean; socket `srwxrwx---`; `:8081` loopback-only; one daemon + one provider; no rogue daemon. TUI end-to-end: session thread `cc0a3997…` loaded as `jeppson` without sudo; `hello` → model reply — the provider → Ollama `qwen4:35b-a3b` path works. RAP config empty ("Neither local nor user RAP configs exist, using empty config"). Agent-commit identity (Q4) not yet proven by an agent-made commit.
+
 ## Rollback
 
 ```console
@@ -174,9 +176,10 @@ The old direct-install daemon can then run as `jeppson` exactly as before (a bar
 - **Version skew:** TUI and daemon must be the same `infinity` version; re-copy to `/usr/local/bin` after any upgrade.
 - **bundled-web packaging gap:** the crates.io `infinity-daemon` publish omits `infinity-ui`/`infinity-web` + `package-lock.json`; with `--features bundled-web`, its `build.rs` runs `npm ci` against sibling dirs that don't exist in the registry layout → EUSAGE panic. The pinned install must come from the git tag (step 4); upstream docs say the same ("bundled-web keeps `--git`").
 - **`providers.json` is mandatory:** the daemon refuses to start without it; pre-create it before first start (see the **State** deployment step).
+- **systemd `Environment=` values with spaces must be quoted:** unquoted, systemd splits the line on whitespace — `Environment=JJ_USER=Darren Jeppson` parses as `JJ_USER=Darren` plus a discarded `Jeppson` token (warning `Invalid environment assignment, ignoring`, unit still starts → **silent** truncation of the Q4 identity). Use `Environment="JJ_USER=Darren Jeppson"`. Found 2026-12-11 in the unit file above before the first start.
 
 ## Follow-ups (optional, not blocking)
 
 - systemd hardening on the unit (`NoNewPrivileges=`, `ProtectSystem=`, `PrivateTmp=`, `ReadWritePaths=`) — the ownership boundary is the isolation model today; sandboxing is a later increment that must not break the socket/symlink paths.
 - Default ACLs instead of umask discipline for the shared repos (`setfacl -d -m g::rw …` + mask) — removes the human-factor trap.
-- A `machine/dj7900/` inventory entry once deployed (hardware/notes pattern).
+- `machine/dj7900/` inventory entry — **done 2026-12-11** ([`machine/dj7900/infinity-agent.md`](../machine/dj7900/infinity-agent.md), pending commit).
