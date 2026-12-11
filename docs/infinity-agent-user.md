@@ -176,10 +176,31 @@ The old direct-install daemon can then run as `jeppson` exactly as before (a bar
 - **Version skew:** TUI and daemon must be the same `infinity` version; re-copy to `/usr/local/bin` after any upgrade.
 - **bundled-web packaging gap:** the crates.io `infinity-daemon` publish omits `infinity-ui`/`infinity-web` + `package-lock.json`; with `--features bundled-web`, its `build.rs` runs `npm ci` against sibling dirs that don't exist in the registry layout → EUSAGE panic. The pinned install must come from the git tag (step 4); upstream docs say the same ("bundled-web keeps `--git`").
 - **`providers.json` is mandatory:** the daemon refuses to start without it; pre-create it before first start (see the **State** deployment step).
+- **The `:8081` WS surface has no application-layer auth:** verified in upstream `infinity-daemon/src/ws_handler.rs` — any WebSocket upgrade request is accepted (no token, no Origin check). The only boundary is the bind address, so `INFINITY_WS_BIND=127.0.0.1` is the whole trust boundary: never rebind to a routable address without adding auth.
 - **systemd `Environment=` values with spaces must be quoted:** unquoted, systemd splits the line on whitespace — `Environment=JJ_USER=Darren Jeppson` parses as `JJ_USER=Darren` plus a discarded `Jeppson` token (warning `Invalid environment assignment, ignoring`, unit still starts → **silent** truncation of the Q4 identity). Use `Environment="JJ_USER=Darren Jeppson"`. Found 2026-12-11 in the unit file above before the first start.
+
+## Upstream architecture notes (mined from the superseded containerization handoff, 2026-12-11)
+
+Facts about upstream Infinity 0.2.0 recorded here so they survive digestion of the scratch handoffs. All re-derivable from the `~/projects/infinity` clone (reference only).
+
+- **VCS sandbox model:** Infinity auto-detects per repo — jj workspace if `.jj` is present, else git worktree; the working copy is never touched. The Linux sandbox backend is Bubblewrap (`bwrap`) — the fact the sandboxing follow-up below builds on.
+- **Provider contract (pinned from 0.2.0):** `providers.json` = `{"<id>": {"command": [...], "crate_name"?, "git"?, "path"?}}`; hand-written entries need only `command`. The daemon spawns each provider command with **inherited env** (no `.env_clear()`). First model of first provider = the daemon's default model. Wire protocol: newline-delimited JSON over a unix socket; the provider binary prints its socket path as the **first stdout line**; `ListModels` → one `Models`/`Error`; `InvokeModel` → `InvokeStarted` + zero or more `Chunk`s + final `StreamEnd` (mid-stream errors arrive as `Chunk(Err)`). `ModelEntry { model_id, display_name, context_window, max_output_tokens, supports_image_input }`.
+- **Why `ia-provider-openai` exists:** no OpenAI-compatible provider ships upstream (only `infinity-provider-bedrock`). It pins rig 0.31's classic `CompletionsClient` because rig's default client speaks the Responses API while Ollama serves classic `/v1/chat/completions`.
 
 ## Follow-ups (optional, not blocking)
 
 - systemd hardening on the unit (`NoNewPrivileges=`, `ProtectSystem=`, `PrivateTmp=`, `ReadWritePaths=`) — the ownership boundary is the isolation model today; sandboxing is a later increment that must not break the socket/symlink paths.
 - Default ACLs instead of umask discipline for the shared repos (`setfacl -d -m g::rw …` + mask) — removes the human-factor trap.
 - `machine/dj7900/` inventory entry — **done 2026-12-11** ([`machine/dj7900/infinity-agent.md`](../machine/dj7900/infinity-agent.md), pending commit).
+- Agent-commit identity proof (Q4) — deferred by user decision 2026-12-11 ("the agent will need to be provided with tools first"); the Verification checklist line above is the pending proof.
+
+## Security Review (sec-review · 2026-12-11)
+
+Digestion exit gate over the post-removal artifacts (this runbook, `machine/dj7900/infinity-agent.md`, the unit, the `ia` provider commit). Result: `ESCALATE — cleared by user decision (2026-12-11)`; the cleared record persists and is never rewritten as PASS.
+
+- SE (credentials & secrets): complete — no findings.
+- NE (network/SSH exposure): complete — 1 advisory High, recorded in Traps above (WS surface auth mechanism).
+- CP (code unsafe patterns): complete — no findings.
+- SO (trust surface): complete — 2 Criticals, both cleared by user decision:
+  - Q4 jj identity (agent commits carry the user's identity, audit trail indistinguishable by design) — cleared: the user views the agent as a tool for their work and wants agent-made changes attributed to them (explicit delegation decision).
+  - RW self-config trust anchor (agent-writable permission config, post-hoc diff gate) — cleared: accepted residual of the pre-existing opencode container pattern (`docs/opencode-container.md`); not introduced by this deployment.
