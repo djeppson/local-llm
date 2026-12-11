@@ -17,7 +17,7 @@ Run [Hydro Infinity](https://hydro.run) (the Infinity Code agentic coding tool) 
 | Q1b | `ia` repo is RO for the group (setgid inheritance keeps new files group-readable; group write never granted). |
 | Q2 | Provider built in place by the user (`cargo build --release` in `ia`); binary stays at `ia/target/release/`, group-executable. |
 | Q4 | Agent commits carry the user's jj identity (`JJ_USER`/`JJ_EMAIL` in the unit). Accepted consequence: logs don't distinguish agent from human commits. |
-| Q5 | CLI pinned: `cargo install infinity-agent-cli --version 0.2.0`, installed to a root-owned path the agent cannot write; the `infinity` clone stays pure reference. |
+| Q5 | CLI pinned to 0.2.0 source, installed to a root-owned path the agent cannot write; the `infinity` clone stays pure reference. **Amended 2026-12-10:** `--features bundled-web` cannot build from the crates.io publish (the `infinity-daemon` crate ships without `infinity-ui`/`infinity-web`), so the pin is `--git --tag infinity-agent-cli-v0.2.0` — an immutable snapshot, not the mutable `main` clone. |
 | Q6 | Fresh state: archive `~jeppson/.infinity` aside; the daemon creates `/home/infinity-agent/.infinity` clean. |
 
 ## Deployment (one-time; sudo steps need physical presence)
@@ -46,28 +46,21 @@ Run as `jeppson` unless prefixed with `sudo`. Order matters — notes inline.
    sudo chmod 750 /home/infinity-agent   # rwxr-x--- : group traverse+list
    ```
 
-   Shared working repos (group RW + setgid inheritance — new files land group `infinity`):
+   Entire `~/projects` shared (group RW + setgid inheritance — new files land group `infinity`, and repos created under `~/projects` later inherit automatically):
 
    ```console
-   sudo chgrp -R infinity ~/projects/local-llm ~/projects/infinity ~/projects/critter
-   sudo find ~/projects/local-llm ~/projects/infinity ~/projects/critter -type d -exec chmod g+s {} +
-   sudo chmod -R g+rwX ~/projects/local-llm ~/projects/infinity ~/projects/critter
+   sudo chgrp -R infinity ~/projects
+   sudo find ~/projects -type d -exec chmod g+s {} +
+   sudo chmod -R g+rwX ~/projects
+   sudo chmod -R g-w ~/projects/ia        # Q1b: ia stays group-RO
    ```
 
-   `ia` — group **read** only (Q1b): setgid keeps inheritance, no group write:
+   **umask discipline:** files `jeppson` creates in the shared repos that the agent must *write* need group-write — `jeppson`'s shell umask must be `002` there (or globally). Caveat: under `002`, files created inside `ia` land group-writable (`0664`), eroding Q1b — re-run the `g-w` strip if that matters. Default ACLs (`setfacl -d -m g::rw …`) are a discipline-free alternative if this ever bites (see Follow-ups).
+
+1. **Install the pinned CLI** (Q5, amended for bundled-web). The published `infinity-daemon 0.2.0` crate ships without the `infinity-ui`/`infinity-web` sources, so `--features bundled-web` **cannot** build from a plain `cargo install --version` — install from the pinned upstream git tag instead (immutable snapshot; the `infinity` clone stays pure reference and is deliberately *not* a build input). `bundled-web` needs node on the host at build time — check `node --version` first. Install as `jeppson` (cargo cache stays in `jeppson`'s home, so rollback is a reinstall away), then copy the binary to a root-owned path the agent cannot write:
 
    ```console
-   sudo chgrp -R infinity ~/projects/ia
-   sudo find ~/projects/ia -type d -exec chmod g+s {} +
-   sudo chmod -R g+rX ~/projects/ia
-   ```
-
-   **umask discipline:** files `jeppson` creates in the shared repos that the agent must *write* need group-write — `jeppson`'s shell umask must be `002` there (or globally). Default ACLs (`setfacl -d -m g::rw …`) are a discipline-free alternative if this ever bites (see Follow-ups).
-
-1. **Install the pinned CLI** (Q5). `bundled-web` needs node on the host at install time — check `node --version` first. Install as `jeppson` (cargo cache stays in `jeppson`'s home, so version rollback is a normal `cargo install` away), then copy the binary to a root-owned path the agent cannot write:
-
-   ```console
-   cargo install infinity-agent-cli --version 0.2.0 --features bundled-web
+   cargo install --git https://github.com/hydro-project/infinity --tag infinity-agent-cli-v0.2.0 infinity-agent-cli --features bundled-web
    sudo install -m 755 -o root -g root ~/.cargo/bin/infinity /usr/local/bin/infinity
    ```
 
@@ -179,6 +172,7 @@ The old direct-install daemon can then run as `jeppson` exactly as before (a bar
 - **Socket permissions:** connect() requires write on the socket; if `jeppson` gets `EACCES`, check `UMask=0007` is actually applied (`systemctl show infinity-agent -p UMask`) and that group membership is active in the current session (re-login after `usermod`).
 - **Context window:** `IA_CONTEXT_WINDOW` is the compaction (~¾) hook — declare Ollama's **actual** `num_ctx`, not the model's theoretical max. It must track `OLLAMA_CONTEXT_LENGTH` in `podman-compose.yml`; change one, change both.
 - **Version skew:** TUI and daemon must be the same `infinity` version; re-copy to `/usr/local/bin` after any upgrade.
+- **bundled-web packaging gap:** the crates.io `infinity-daemon` publish omits `infinity-ui`/`infinity-web` + `package-lock.json`; with `--features bundled-web`, its `build.rs` runs `npm ci` against sibling dirs that don't exist in the registry layout → EUSAGE panic. The pinned install must come from the git tag (step 4); upstream docs say the same ("bundled-web keeps `--git`").
 - **`providers.json` is mandatory:** the daemon refuses to start without it; pre-create it before first start (see the **State** deployment step).
 
 ## Follow-ups (optional, not blocking)
