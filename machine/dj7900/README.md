@@ -24,6 +24,7 @@ Full inventory (motherboard, boot, peripherals, USB) lives in [`system-summary.m
 - [`audio.md`](./audio.md) — audio streaming (listener/receiver, Sonos)
 - [`nginx.md`](./nginx.md) — local nginx proxy for cargo-lambda
 - [`containers.md`](./containers.md) — Podman + startup
+- [`infinity-agent.md`](./infinity-agent.md) — Infinity Code daemon as dedicated system user (ownership-boundary isolation; runbook in `docs/infinity-agent-user.md`)
 - [`kbd67mkiirgbv3.layout.json`](./kbd67mkiirgbv3.layout.json) — kbd67 physical keyboard layout
 
 ## Related
