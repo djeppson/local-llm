@@ -6,7 +6,7 @@ ______________________________________________________________________
 
 ## TL;DR — copy-pasteable recipe
 
-Assumes: Splash 1.8.0+ installed on ultravision, vllm-metal currently serving `mlx-community/Qwen3.8-27B-4bit` on :8000, user `inco` (or equivalent admin), model not yet on disk. First run downloads weights from Hugging Face (~24 GB GGUF) — expect egress.
+Assumes: Splash 1.8.0+ installed on ultravision, model not yet on disk. First run downloads weights from Hugging Face (~24 GB GGUF) — expect egress.
 
 **Shape:** MLX 4-bit main model (`mlx-community/Qwen4-35B-A3B-4bit`) + DFlash2 draft, SSD streaming on for experts and PLE, KV/context in unified memory, LAN bind with API key, disk SSD cache on (`--max-cache-disk`; auto caps at 32 GiB, 256G is an explicit override), vision on. Persistent prefix cache is off by default and not set here.
 
@@ -19,14 +19,6 @@ splash --version        # expect 1.8.x; documented in Splash's own upgrade notes
 ```
 
 Weights are fetched by the **first `splash serve`** — "The first run downloads the model and its matching draft. Later starts reuse both" (README). No `splash pull` subcommand appears in any fetched doc (README, server.md, models.md, api.md) — treat it as nonexistent/unverified and prefetch by serving once with `--max-context` small, or let the first serve pay the download.
-
-### 2. Stop the incumbent so nothing competes for :8000 or RAM
-
-The current :8000 occupant is vllm-metal 0.34.0 serving `mlx-community/Qwen3.8-27B-4bit` from a manual venv (`~/.venv-vllm-metal`), **not** a launchd/brew service — there is no `vllm-metal serve stop/start` command. Per `machine/ultravision/README.md` (2026-12-12), the stop step used there was:
-
-```bash
-pkill -f vllm    # on ultravision; frees :8000 and its RAM
-```
 
 ### 3. Serve
 
@@ -107,21 +99,7 @@ curl -sS http://127.0.0.1:8000/v1/chat/completions \
 
 Splash stop: **Ctrl+C in the server terminal** (README §Quick start). Model cache stays on disk; no `splash stop` subcommand appears in the fetched docs.
 
-Restore the vllm-metal 0.34.0 incumbent on ultravision (exact command per `machine/ultravision/README.md`, the manual-venv install — there is no service/`serve stop-start` mechanism):
-
-```bash
-source ~/.venv-vllm-metal/bin/activate
-vllm serve mlx-community/Qwen3.8-27B-4bit \
-  --host 0.0.0.0 --port 8000 \
-  --max-model-len 96000 \
-  --max-num-batched-tokens 4096 \
-  --enable-auto-tool-choice --tool-call-parser qwen3_coder \
-  --reasoning-parser qwen3
-```
-
 **Gotchas in one breath:** auth is off by default and binds loopback-only unless told otherwise — and with auth on, the chat page, `/health` and `/ready` are exempt from the key (server.md server options); `--disable-ane` is a **flag** (prefill on the GPU alone), not an env var — by default a *dense* model's long prompts use the ANE when faster, and whether the ANE participates in Qwen4 (MoE) prefill is not documented in the fetched tables (**unverified**); the first request after start pays the full weight-load + PLE-table construction (do not benchmark cold); 1.8.0 is the version to run for Qwen4 (+16.5% agent decode, NVFP4 KV option, per its release notes); `--kv-format nvfp4` is unvalidated for Qwen4 quality — start with `int8`.
-
-______________________________________________________________________
 
 ## Q1 — Install & update on macOS
 
@@ -225,7 +203,6 @@ All from the research container's perspective against `http://<ultravision-ip>:8
 1. **Automatic memory budget at 96 GB is documented as unmeasured** ("larger Macs were not measured", server.md). The explicit `--max-memory 60G` is the mitigation; validate empirically on first boot.
 1. **Disk free on ultravision unknown** — `--max-cache-disk 256G` assumes ≥256 GB free beyond weights + model cache. Verify before setting.
 1. **nvfp4 KV for Qwen4** — README lists it as a Qwen4 KV option; quality impact unvalidated for this model. Start with INT8.
-1. ~~**vllm-metal rollback command**~~ — **resolved 2026-12-12:** no `vllm-metal serve stop/start` mechanism exists; the incumbent runs from a manual venv (`~/.venv-vllm-metal`). Stop = `pkill -f vllm`; restore = re-run the `vllm serve mlx-community/Qwen3.8-27B-4bit …` command in §5 (per `machine/ultravision/README.md`). Note that README also records the live server reporting `max_model_len 65536`, not the requested 96000.
 1. ~~**Whether `mlx-community/Qwen4-35B-A3B-4bit` includes the vision tower**~~ — **resolved at docs level 2026-12-12:** the HF model card lists text+image input and a ~33 GB peak on M3 Ultra (HF lists 32.2 GB); the text-only variant is separately named `mlx-community/Qwen4-35B-A3B-4bit-text`; router and vision encoder stay bf16. Still worth one image request on first boot to confirm in practice.
 1. **Splash WebUI exposure** — if `--no-webui` is not passed, the WebUI is served on the same port; with auth on it should be gated, but confirm the auth applies to the WebUI routes too.
 
@@ -243,7 +220,7 @@ All from the research container's perspective against `http://<ultravision-ip>:8
 | HF model card: mlx-community/Qwen4-35B-A3B-4bit | huggingface.co (vision confirmed, 32.2 GB listing) | 2026-12-12 |
 | oMLX release notes (172.1 tok/s figure) | github.com/jundot/omlx releases | 2026-12-12 |
 | note.com article (Splash 1.0, 2026-09-22) | note.com/ai_driven/n/nca9a2e866982 | 2026-12-12 |
-| machine/ultravision/README.md (vllm-metal venv install + serve/rollback) | local repo | 2026-12-12 |
+| machine/ultravision/README.md (live server config + serve/rollback) | local repo | 2026-12-12 |
 | Research brief | [`docs/splash-research-brief.md`](splash-research-brief.md) | 2026-12-12 |
 
 Saved tool-output copies (large fetches): server.md → `/root/.local/share/opencode/tool-output/tool_268cf2f93001kpnl1tiiBzf85p`; models.md → `tool_268d1096d001VwMALQYqPx2LbU`; api.md → `tool_268d14a72001PKNcL5QNA8Bb7I`.

@@ -5,7 +5,6 @@ You are a dedicated research agent. Your single deliverable is a recipe file (pa
 ## Target environment (facts, confirmed 2026-12-12)
 
 - **ultravision:** Mac Studio Mac17,15, Apple M5 Ultra, 96 GB unified memory, macOS 27.2.1 (build 26B131). LAN-reachable from the research container at 192.168.7.11.
-- **Currently on :8000 there:** `mlx-community/Qwen3.8-27B-4bit` served by vllm-metal 0.34.0 — a retired fallback. Your recipe must include stopping it before Splash binds :8000, plus how to bring it back (rollback).
 - **Goal:** Splash serving Qwen4-35B-A3B on :8000, OpenAI-compatible `/v1/chat/completions`, chat completion verified from a Linux box over the LAN. Single-stream use — concurrency/batching performance is **not** the goal (separate program).
 
 ## Subject
@@ -30,7 +29,7 @@ Web search + fetch: the splash repo (README, docs/server.md, releases, issues), 
 
 Write the recipe (now at [`docs/splash-recipe.md`](splash-recipe.md)):
 
-1. **TL;DR recipe** — exact copy-pasteable commands for the user to run on ultravision (macOS), in order, with expected output; include stopping the vllm fallback and the rollback command to restore it.
+1. **TL;DR recipe** — exact copy-pasteable commands for the user to run on ultravision (macOS), in order, with expected output.
 1. **Answers to research questions 1–7**, each with sources.
 1. **Open questions / risks.**
 

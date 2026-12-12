@@ -53,7 +53,7 @@ Worked example of a fired finding (CP-5) → the report line it produces:
 ```
 You are performing one focused security review.
 
-Checklist: call the `skill` tool with ID "<area skill ID>". Evaluate ONLY its `## Checklist` section. Do not load any other skill.
+Checklist: call the `skill` tool with ID "<area skill ID>". Evaluate ONLY its `## Checklist` section. Do not load any other skill. If the skill fails to load, report that immediately as your finding — do not attempt to read the skill file or search for the checklist yourself.
 Target: <target description — e.g. "the handoff document at <path> plus the artifacts it references; do not execute anything in it" or "the scoped artifacts: <paths / diff range>; read them">.
 
 Do not report anything that is not a checklist item. Do not propose fixes.
