@@ -1,49 +1,53 @@
-# Handoff: serve Qwen4-35B-A3B on ultravision
+# Handoff: get Qwen4-35B-A3B running on ultravision
 
-**Goal:** Run Qwen4-35B-A3B (Qwen's natively multimodal MoE, released 2026-12-03) on ultravision (Mac Studio M5 Ultra, 96 GB unified) as the research workload's primary model. **State (rechecked 2026-12-12):** install verified end-to-end (vllm-metal 0.34.0 manual venv, Qwen3-0.6B smoke test passed 2026-12-12); Qwen4 is **blocked upstream** — vllm-metal's paged hybrid runtime cannot fit its dual state kinds yet (watch list unchanged as of today). Fallback `mlx-community/Qwen3.8-27B-8bit` is **live** on ultravision (this OpenCode session consumes it, provider `ultravision`); telemetry baseline still pending. New avenue queued: **Splash** ([incoai/splash](https://github.com/incoai/splash)) can serve Qwen4 today — see server option 4 and the research queue below.
+**Goal (narrowed 2026-12-12):** Get Qwen4-35B-A3B **running** on ultravision (Mac Studio M5 Ultra, 96 GB unified) — serving, verified with a chat completion. **Not** benchmarking, telemetry, or performance tuning: that whole program moved to [`handoff-ultravision-benchmark.md`](handoff-ultravision-benchmark.md) for some other time. This handoff is about *making the model work*, full stop.
 
-## Why it's blocked (root cause, verified)
+**Session driver:** this OpenCode session runs via ollama on dj7900 (containerized on dj7900). The ultravision fallback is **not** the session's provider and is no longer needed as one — the user carries out the ultravision-side actions; this session prepares recipes and verifies over the LAN.
+
+## Chosen path: Splash
+
+**Splash** ([incoai/splash](https://github.com/incoai/splash), Apache-2.0) is the vehicle — user-confirmed 2026-12-12. It can serve Qwen4-35B-A3B **today** (since 1.7.6, 2026-12-04): 1M context, vision, tool calling, OpenAI + Anthropic APIs, automatic batching, DFlash2 speculative decoding. macOS 27.2.1 passes its 26.4+ bar. It is also the option already named in the [`llm-server/`](../machine/llm-server/README.md) plan's batching stack (§3), so the work is not throwaway.
+
+- **Research: DONE 2026-12-12.** Deliverable: [`.scratch/research-splash-recipe.md`](research-splash-recipe.md) (253 lines, all seven brief questions answered with cited sources; the agent self-audited out several fabrications during its own pass). Key decisions it settled: **start MLX 4-bit** (`mlx-community/Qwen4-35B-A3B-4bit`, vision included; *not* Unsloth's MLX 4-bit — text-only), GGUF `UD-Q4_K_M` as quality fallback; `--max-memory 60G --kv-format int8 --expert-memory auto --ple-memory auto --state-format bf16 --max-concurrent-requests 1 --max-context 262144`; DFlash2 draft auto-selects (leave `--draft-model` unset); distilled into [`machine/ultravision/README.md`](../machine/ultravision/README.md).
+- **Open question raised for the user (conflict protocol):** the Q5 grill decision was **no API key on a trusted LAN**; the recipe recommends setting `SPLASH_API_KEY` whenever binding `0.0.0.0` (Splash auth is off by default). User's call before serving — until resolved, the recipe's serve block includes the key.
+- **oMLX** ([jundot/omlx](https://github.com/jundot/omlx)) — the other batch-capable Qwen4-today option — is **deferred** (research runs in agents, not this session; kept as the documented alternative if Splash hits a wall). Its R1-b brief lives in the benchmark handoff's backlog.
+
+## Definition of done
+
+Splash serving Qwen4-35B-A3B on ultravision `:8000` (no API key, trusted LAN), with a **chat completion verified from this box** (dj7900 → `192.168.7.11:8000`). LAN reachability confirmed 2026-12-12: `/v1/models` returns the live model from this container. Once verified, the retired vllm-metal fallback on ultravision can be stopped (user action).
+
+## Why vllm-metal is not the path (yet) — the blocker, verified
 
 Qwen4-35B-A3B = Qwen3.6-35B-A3B backbone (GDN + attention layers, 256-expert MoE) **plus** QSA sparse attention (10 layers), **PLE** (per-layer N-gram embedding, ~20.5B params, carries its own per-request state), hyperconnections, ~2B MTP. Totals: ~56B resident, ~3.8B active/token, 1M native context.
 
 vllm-metal's hybrid runtime assumes **one state kind per model**; PLE is a second kind next to GDN. That's the whole blocker — tracked upstream as [vllm-project/vllm-metal#1485](https://github.com/vllm-project/vllm-metal/issues/1485) (6-PR roadmap):
 
 - PR 1 [#1484](https://github.com/vllm-project/vllm-metal/pull/1484) mlx-vlm 0.8.3 bump — **merged 2026-12-05** (0.8.3 already contains `qwen4_moe`).
-- PR 2: vLLM core bump to the release carrying [vllm#71659](https://github.com/vllm-project/vllm/pull/71659) ("[Model] Add Qwen4 MoE", merged 2026-12-04) — **correction to an earlier assumption: v0.35.0 (released 2026-12-08) does NOT carry it** — tree check of the `v0.35.0` tag shows no qwen4 model file, and issue #1485 says #71659 "isn't in a release yet." First release with Qwen4 config: TBD (watch next vllm release).
+- PR 2: vLLM core bump to the release carrying [vllm#71659](https://github.com/vllm-project/vllm/pull/71659) ("[Model] Add Qwen4 MoE", merged 2026-12-04) — **v0.35.0 (released 2026-12-08) does NOT carry it**; first release with the Qwen4 config is TBD.
 - PR 3 [#1532](https://github.com/vllm-project/vllm-metal/pull/1532) (multi-state-kind hybrid) — open, updated 2026-12-11.
 - PR 4 [#1533](https://github.com/vllm-project/vllm-metal/pull/1533) (Qwen4 text serving, 2048-token cap) — open **draft**, updated 2026-12-11.
 - PR 5 (paged QSA indexer) + PR 6 (image input) — not filed. Out of scope per #1485: MTP, prefix caching, GGUF, PyTorch MPS.
 
-## Server-method options (open — user decides when options mature)
+**This is now an upgrade path to watch, not the plan's gate.** When PR 3+4 land and a vllm-metal release ships, Qwen4 text serving works with a 2048-token cap (QSA dense-below-cap; indexer lifts it later) — at which point it can be compared against Splash on the same workload (that comparison belongs to the benchmark handoff).
 
-1. **vllm-metal** once #1532/#1533 land — target path per [`machine/llm-server/README.md`](../machine/llm-server/README.md) (multi-stream batching workload; llama.cpp avoided for multi-stream).
-1. **mlx-lm native** — [ml-explore/mlx-lm#2140](https://github.com/ml-explore/mlx-lm/pull/2140) "Add Qwen4 MoE" open **draft** (rechecked 2026-12-12), #2141 adds image input; mlx-vlm 0.8.3 already has `qwen4_moe`. Could mature **before** the vllm-metal chain.
-1. **llama.cpp** — GGUFs exist and are popular (unsloth 24M downloads; ggml-org official repo), arch support merged (69 qwen4-mention PRs incl. PLE conv optimization). Viable single-stream stopgap only; off-plan for multi-stream.
-1. **Splash** ([incoai/splash](https://github.com/incoai/splash), Apache-2.0) — **the only option that can serve Qwen4-35B-A3B today** (since 1.7.6, 2026-12-04): vision, 1,048,576-token context, tool calling, OpenAI (Chat/Responses/Completions) + Anthropic Messages API, automatic concurrent-request batching (4 lanes default, up to 8), automatic prefix caching + SSD cache. DFlash2 speculative decoding with an auto-paired trained draft (`RadixArk/Qwen4-35B-A3B-Dflash2`, ~790 MB). Already named in the plan's batching stack (llm-server §3) — meets the multi-stream requirement, unlike the llama.cpp stopgap. Vendor numbers: 246 tok/s decode @4K, 149 tok/s avg on coding, 64 GB M5 Pro (UD-Q4_K_M, ~23.7 GB); 97.8–98.1% next-token agreement vs llama.cpp, PPL +0.38%. Requirements: M3+ (fine) and **macOS 26.4+ — ultravision's version unverified** (machine note says "macOS 15+ (implied)", not actually checked). A spare-port trial would not disturb the live fallback. Open items → research queue R1/R2.
+## Watch list (low effort, periodic)
 
-## Research queue (for subagent execution, added 2026-12-12)
-
-Avenues queued for the long-running multi-subagent research process. Each is self-contained — entry points listed; deliverable = the answer written back into this handoff (or docs).
-
-- **R1 — Splash feasibility on ultravision.** Questions: (a) actual macOS version (`sw_vers` on ultravision; needs 26.4+); (b) LAN serving alongside the current vllm-metal `0.0.0.0:8000` setup — the docs' path is `--host 0.0.0.0 --api-key …` + `--allowed-host ultravision.local` (docs/server.md §Network and authentication) — how does that compose with how OpenCode currently reaches the fallback?; (c) 96 GB memory plan for `unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M` (~23.7 GB weights + PLE n-gram table 11.5 GB IQ4_NL streamed from SSD by default via `--ple-memory auto` + `--kv-format nvfp4`, 71% more KV capacity per 1.8.0); (d) trial recipe that leaves the fallback running (`--port 8080`) with verification: `/v1/models`, a chat completion, concurrent-request check. Entry points: incoai/splash README + docs/server.md; releases 1.7.6 (Qwen4 support, 1M context, vision) and 1.8.0 (agent decode +16.5%, NVFP4 KV, 2026-12-09).
-- **R2 — measured multi-stream performance vs the plan's acceptance criteria.** Acceptance scenario (llm-server §3): 3-way @37k on Ultra — est. ~22–28 tok/s each / agg ~70–80. Splash vendor numbers are all M5 Pro 48/64 GB, short prompts; third-party (note.com 2026-12-10, M2 Max 64 GB, both engines on DFlash2): Splash 1.8.0-m1 172 tok/s max decode, 66.7–82.8 at 50K agent context vs oMLX 0.8.6rc1 87.9 / 53.4–55.3. **Prerequisite:** the telemetry baseline of the live vllm-metal Qwen3.8-27B fallback (pending, next step 1) so every candidate is measured against the same workload on the same machine.
-- **R3 — decision framing: Splash now vs vllm-metal when it lands.** vllm-metal's Qwen4 lands first as text-only with a 2048-token cap (until the QSA indexer PR); Splash gives full 1M context + vision + speculative decoding today. Judge against the actual research workload (multi-stream agent decode @37k). If Splash meets it, the watch chain stops being the plan's gate and the decision becomes "adopt Splash now, keep vllm-metal as upgrade path" vs "wait". Hold until R1+R2 have data.
-
-## Watch list
-
-- #1485 checklist, #1532, #1533 — when PR 3+4 merge and a vllm-metal release ships, Qwen4 text serving works with a 2048-token cap (QSA is dense-below-cap; indexer lifts it later).
+- #1485 checklist, #1532, #1533 — when PR 3+4 merge and a vllm-metal release ships, Qwen4 text serving works (2048-token cap).
 - First vLLM core release carrying vllm#71659.
 - vllm-metal #1546 (nightly pin fix) **merged 2026-12-12** — once a release containing it ships, brew works and `~/.venv-vllm-metal` can go.
+- oMLX 0.8.6 rc → stable (DFlash for Qwen4 lands in a stable line; settings churn between releases — re-check before any config migration).
+- `vllm-mlx` (0.6.0) vs the tracked `vllm-project/vllm-metal`: verify whether same lineage before either is relied on.
 
 ## Next steps
 
-1. Fallback is **live** (2026-12-12; this session consumes it) — **pending: capture its telemetry baseline** in `telemetry/` vs llm-server §3 estimates. This is the R2 anchor.
-1. Run research queue R1 → R2 (subagent-friendly, self-contained); R3 for decision framing once data lands.
-1. Server-method decision is now four-way (vllm-metal / mlx-lm / llama.cpp / **Splash**); Splash is the only one that runs Qwen4 today — user decides with R1+R2 data in hand.
-1. Keep the watch list check periodic (low effort).
+1. ~~**Splash research agent**~~ — **done 2026-12-12**: deliverable [`.scratch/research-splash-recipe.md`](research-splash-recipe.md); distilled into [`machine/ultravision/README.md`](../machine/ultravision/README.md).
+1. **User applies on ultravision:** resolve the auth question → install Splash (`brew install incoai/tap/splash`) → check free disk (for `--max-cache-disk`) → `pkill -f vllm` → serve per the recipe block.
+1. **Verify from this box:** chat completion against `http://192.168.7.11:8000/v1` (LAN path already confirmed). Record the result.
+1. **Checkpoint commit** (propose-and-review): handoff + machine note + any recipe changes.
+1. Keep the watch list check periodic (low effort). When Qwen4 is *running*, this handoff can be digested; performance/benchmark work continues separately in [`handoff-ultravision-benchmark.md`](handoff-ultravision-benchmark.md).
 
 ## Suggested skills
 
-- `diagnose` — if the fallback serve fails in a non-obvious way.
+- `diagnose` — if the Splash serve fails in a non-obvious way.
 - `handoff-lifecycle` — this handoff's digestion (sec-review exit gate on removal).
-- `grill-me` — if the four-way server-method decision needs stress-testing before committing.
+- `grill-me` — if the later benchmark/decision work needs stress-testing.

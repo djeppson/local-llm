@@ -7,20 +7,23 @@ User's Mac server for LLM inference. Runs vllm-metal (vLLM on Metal) as an OpenA
 - **Model:** Mac Studio — Mac17,15 (MHL74LL/A)
 - **Chip:** Apple M5 Ultra — 30 CPU cores (10 Super + 20 Performance); per the [`llm-server/`](../llm-server/README.md) reference: 64-core GPU, ~140 TOPS, 1,200 GB/s bandwidth
 - **Memory:** 96 GB unified — the "selected" machine from the llm-server plan
-- **macOS:** 15+ (implied by the vllm-metal wheel tag; exact version TBD)
+- **macOS:** 27.2.1 (build 26B131) — confirmed via `sw_vers` 2026-12-12 (was "15+ implied by the vllm-metal wheel tag").
+- **Access:** the user's machine has an `ssh ultravision` alias (verified working 2026-12-12).
 
 ## Live stack (as of 2026-12-12)
 
 - **vllm-metal 0.34.0** (plugin) + **vllm 0.34.0+cpu** (core), installed in a manual venv at `~/.venv-vllm-metal` — **not** brew; see trap below.
 - Torch stack: `torch 2.16.0.dev20261130` / `torchvision 0.30.0.dev20261130` / `torchaudio 2.11.0.dev20261130` — nightly override, deliberate (see trap).
-- Serving `Qwen/Qwen3-0.6B` on `:8000`, reachable at `ultravision.local:8000` (OpenAI-compatible `/v1/chat/completions`).
+- Serving `mlx-community/Qwen3.8-27B-4bit` on `:8000`, reachable at `ultravision.local:8000` (OpenAI-compatible `/v1/chat/completions`) — the **retired fallback** (see next section). LAN-reachable from the dj7900 container at `192.168.7.11:8000` (verified 2026-12-12; reports `max_model_len 65536` — the 96000 figure in the serve flags below was what was requested at first bench, not what the server reports).
 - Note: Qwen3 models are hybrid-reasoning — with a small `max_tokens` the whole budget can be consumed by internal thinking (`finish_reason: "length"`). Expected behavior, not a bug.
 
-## Serving Qwen3.8-27B (immediate fallback for the research workload)
+## Serving Qwen3.8-27B (retired fallback — stop after Splash verifies)
 
-Qwen4-35B-A3B is **not servable on vllm-metal today** — the paged hybrid runtime assumes one state kind per model and Qwen4 carries two (GDN + PLE). Tracked in the `.scratch/` handoff (upstream chain: vllm-metal issue #1485).
+**Status 2026-12-12:** the Qwen4 goal moved to **Splash** (incoai/splash) — that service is the current target; this vllm-metal serve is kept only until Splash is verified working from the dj7900 container, then stopped (user action). The current target's recipe is being researched (`.scratch/` handoff + research agent); benchmarking/telemetry work is a separate, deferred handoff.
 
-Qwen3.8-27B (arch `Qwen3_5ForConditionalGeneration` — the same family row vllm-metal already serves) is on the supported-models list and fits 96 GB with room to spare: the 8-bit MLX checkpoint is ~29.5 GB of weights.
+Qwen4-35B-A3B is **not servable on vllm-metal today** — the paged hybrid runtime assumes one state kind per model and Qwen4 carries two (GDN + PLE). Tracked upstream: [vllm-project/vllm-metal#1485](https://github.com/vllm-project/vllm-metal/issues/1485) (dual-state-kind hybrid PR #1532 + Qwen4 text serving PR #1533, both open as of 2026-12-12) — an upgrade path to watch, not the current gate.
+
+Qwen3.8-27B (arch `Qwen3_5ForConditionalGeneration` — the same family row vllm-metal already serves) is on the supported-models list and fits 96 GB with room to spare: the 4-bit MLX checkpoint is **16.1 GB** (HF-listed); the 8-bit variant (~29.5 GB) is also in the OpenCode provider config, but **4-bit is what's served**.
 
 ```bash
 # stop the Qwen3-0.6B smoke-test server first (port 8000)
@@ -35,10 +38,40 @@ vllm serve mlx-community/Qwen3.8-27B-4bit \
   --reasoning-parser qwen3
 ```
 
-- First run downloads ~29.5 GB (6 shards).
+- First run downloads ~16.1 GB.
 - Flags follow the official "Recipes by Mac Memory" pattern (16 GB tier) scaled up for 96 GB; `--max-model-len` is the knob if startup complains about memory.
 - If `--tool-call-parser qwen3_coder` is rejected by this version, drop the tool/reasoning flags — plain chat works without them.
 - Verify with `curl -s http://127.0.0.1:8000/v1/models`, then a chat completion; record measured throughput in `telemetry/` against the [`llm-server/`](../llm-server/README.md) §3 estimates.
+- The standard 37k multi-stream measurement is automated by `bench.py` in this directory (run from the Linux box; re-point `--base-url` per candidate; JSON output for the record).
+
+## Serving Qwen4-35B-A3B via Splash (current target)
+
+Splash ([incoai/splash](https://github.com/incoai/splash), Apache-2.0) serves Qwen4-35B-A3B today — 1.7.6 (2026-12-04) added it; **run 1.8.0+** (+16.5% agent decode, NVFP4 KV option). Recipe researched 2026-12-12 (full sourced version in `.scratch/research-splash-recipe.md` while that handoff is live).
+
+```bash
+brew install incoai/tap/splash   # or Splash.dmg from releases; splash --version → 1.8.x
+pkill -f vllm                   # on ultravision: stop the retired fallback, free :8000 + RAM
+
+export SPLASH_API_KEY='<long-random-string>'   # see auth note below
+splash serve --model mlx-community/Qwen4-35B-A3B-4bit \
+  --host 0.0.0.0 --port 8000 \
+  --api-key "$SPLASH_API_KEY" \
+  --max-memory 60G \
+  --kv-format int8 \
+  --max-cache-disk 256G \
+  --expert-memory auto \
+  --ple-memory auto \
+  --state-format bf16 \
+  --max-concurrent-requests 1 \
+  --max-context 262144
+```
+
+- **Artifact:** start with `mlx-community/Qwen4-35B-A3B-4bit` (vision tower included; **not** Unsloth's MLX 4-bit — those uploads are text-only). Fallback if quality is marginal: `unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M` (23.66 GB shards; ~33.5 GiB resident with the PLE table; needs `--mmproj` for vision).
+- **First serve downloads** weights + the DFlash2 draft (~0.79 GB, `RadixArk/Qwen4-35B-A3B-Dflash2`, auto-selected — leave `--draft-model` unset). First *request* pays weight-load + PLE-table construction (~10.7 GiB) — never benchmark cold.
+- **Auth:** off by default; with a key set, the chat page, `/health`, `/ready` stay open. `--host` takes a bare address — no `host:port` form. Setting a key when binding `0.0.0.0` is the recommended posture (open question for the user — see handoff).
+- **`--max-cache-disk 256G`** overrides the documented 32 GiB auto cap — confirm free disk on ultravision first.
+- **Stop/rollback:** Ctrl+C stops Splash; restore the fallback with the `vllm serve` command in the section above.
+- Verify from the dj7900 container: `curl -sS http://192.168.7.11:8000/v1/models` (add `-H "Authorization: Bearer $SPLASH_API_KEY"` if a key is set), then a chat completion using the model id `/v1/models` reports.
 
 ## Trap: vllm-metal 0.34.0 Homebrew install is broken
 
