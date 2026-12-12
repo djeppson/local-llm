@@ -1,0 +1,57 @@
+# ultravision — Apple Silicon Mac (LLM server)
+
+User's Mac server for LLM inference. Runs vllm-metal (vLLM on Metal) as an OpenAI-compatible API server. Install verified end-to-end 2026-12-12.
+
+## Hardware (summary)
+
+- **Model:** Mac Studio — Mac17,15 (MHL74LL/A)
+- **Chip:** Apple M5 Ultra — 30 CPU cores (10 Super + 20 Performance); per the [`llm-server/`](../llm-server/README.md) reference: 64-core GPU, ~140 TOPS, 1,200 GB/s bandwidth
+- **Memory:** 96 GB unified — the "selected" machine from the llm-server plan
+- **macOS:** 15+ (implied by the vllm-metal wheel tag; exact version TBD)
+
+## Live stack (as of 2026-12-12)
+
+- **vllm-metal 0.34.0** (plugin) + **vllm 0.34.0+cpu** (core), installed in a manual venv at `~/.venv-vllm-metal` — **not** brew; see trap below.
+- Torch stack: `torch 2.16.0.dev20261130` / `torchvision 0.30.0.dev20261130` / `torchaudio 2.11.0.dev20261130` — nightly override, deliberate (see trap).
+- Serving `Qwen/Qwen3-0.6B` on `:8000`, reachable at `ultravision.local:8000` (OpenAI-compatible `/v1/chat/completions`).
+- Note: Qwen3 models are hybrid-reasoning — with a small `max_tokens` the whole budget can be consumed by internal thinking (`finish_reason: "length"`). Expected behavior, not a bug.
+
+## Trap: vllm-metal 0.34.0 Homebrew install is broken
+
+`brew install vllm-project/vllm-metal/vllm-metal` fails with:
+
+```
+ERROR: No matching distribution found for torchvision==0.30.0.dev20261013
+```
+
+**Root cause:** the 0.34.0 formula pins the torch/torchvision/torchaudio nightly dev snapshots at exact dates (`dev20261013`). PyTorch's nightly index keeps a rolling window (~60 days) and pruned those snapshots around early December 2026. `torch` may still resolve from a local pip cache; `torchvision` has no source left.
+
+**Upstream status:** [vllm-project/vllm-metal#1546](https://github.com/vllm-project/vllm-metal/pull/1546) (opened 2026-12-11) re-pins all three to `dev20261130` — "the last 2.16 nightly" (later snapshots are the 2.17 line; don't drift past it). Unmerged as of 2026-12-12; maintainer confirms v0.34.0/Homebrew "still need a release." The official `install.sh` path hits the same wall — don't bother with it.
+
+## Workaround (manual venv — what actually worked)
+
+Replicates the formula's steps with surviving pins:
+
+```bash
+python3.12 -m venv ~/.venv-vllm-metal
+
+# vLLM core + Metal plugin — same wheel URLs the brew formula uses
+~/.venv-vllm-metal/bin/pip install \
+  "https://github.com/vllm-project/vllm/releases/download/v0.34.0/vllm-0.34.0%2Bcpu-cp38-abi3-macosx_11_0_arm64.whl" \
+  "https://github.com/vllm-project/vllm-metal/releases/download/v0.34.0/vllm_metal-0.34.0-cp312-cp312-macosx_15_0_arm64.whl"
+
+# torch stack at the pins upstream is moving to (20261130, not the pruned 20261013)
+~/.venv-vllm-metal/bin/pip install \
+  "torch==2.16.0.dev20261130" "torchvision==0.30.0.dev20261130" "torchaudio==2.11.0.dev20261130" \
+  --extra-index-url https://download.pytorch.org/whl/nightly/cpu
+
+# optional: mirror what brew would have linked
+ln -s ~/.venv-vllm-metal/bin/vllm /opt/homebrew/bin/vllm
+```
+
+pip prints a resolver-conflict warning (`vllm 0.34.0+cpu requires torch==2.14.0 ... but you have torch 2.16.0.dev...`). **Expected and harmless** — the brew formula produces this same "inconsistent" state by design, overriding vLLM's declared torch pin. The nightly override only affects the experimental MPS backend (~15% throughput per PR #1546's table); the primary MLX path is identical either way.
+
+## Treadmill — what breaks next
+
+- Nightly dev wheels are pruned ~60 days after build: `dev20261130` vanishes around late January 2027 and this exact failure recurs on any reinstall.
+- Durable fix: the upstream release carrying PR #1546 — when it ships, `brew install vllm-project/vllm-metal/vllm-metal` should work and `rm -rf ~/.venv-vllm-metal` cleans up. Check that PR's status before re-deriving any of this from scratch.
