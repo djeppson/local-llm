@@ -46,7 +46,7 @@ Splash and oMLX can serve Qwen4 today, both batch-capable → five server-method
 
 **Options considered:**
 
-1. **Two Splash instances** (current approach): both models resident, switch by changing the port in client config. ✅ Consistent server method, ✅ both models available, ❌ more memory overhead (each instance loads weights independently).
+1. **Two Splash instances:** both models resident, switch by changing the port in client config. ✅ Consistent server method, ✅ both models available, ❌ more memory overhead (each instance loads weights independently).
 
 1. **Ollama as multi-model server:** model library, on-demand loading, but GGUF/llama.cpp backend only (no MLX). ✅ Easy to switch models, ❌ no specialized optimizations (no DFlash2, no Splash's Metal kernels).
 
@@ -54,7 +54,14 @@ Splash and oMLX can serve Qwen4 today, both batch-capable → five server-method
 
 **The tradeoff:** running two Splash instances preserves the performance you've already tuned (289 tok/s for Qwen4), but adds memory overhead. Running Ollama or LM Studio as the multi-model server is more convenient but loses Splash's optimizations.
 
-**Current decision:** two Splash instances (Qwen4 on :8000, Qwen3.8 on :8001) for A/B testing. Ollama considered for future POC work (user mentioned "easy swap-in/out capability").
+**Current decision (2026-12-12):** two-method architecture — **Splash (:8000, Qwen4, 50G cap)** for core workloads + **Ollama (:11434, experimental, 20G budget)** for multi-model serving. The second Splash instance (:8001, Qwen3.8) was ephemeral (testing only), not a permanent server.
+
+**Memory budget (96 GB total):**
+- Splash Qwen4 (:8000): 50G
+- Ollama (experimental): 20G
+- macOS + headroom: 26G
+
+**Rationale:** Ollama provides easy model switching without the memory overhead of running two Splash instances. The 20G budget is a guideline, not a hard cap (Ollama uses on-demand loading).
 
 ## Benchmark numbers note
 
@@ -67,8 +74,8 @@ The handoff's "valid re-run" (2026-12-12, thinking disabled) measured:
 
 ## Next steps (when activated)
 
-1. **A/B test MoE vs dense on the same hardware:** run [`bench.py`](bench.py) against both `:8000` (Qwen4 MoE) and `:8001` (Qwen3.8 dense) to measure the architecture-class difference directly. Establish "feel" for how ultravision behaves with each model type.
+1. **A/B test MoE vs dense on the same hardware:** run [`bench.py`](bench.py) against `:8000` (Qwen4 MoE) and Ollama-served models to measure the architecture-class difference directly. Establish "feel" for how ultravision behaves with each model type.
 
 1. **Cache-busted cold-prefill measurement:** the current TTFT numbers (3.94 s single, 0.03 s 3-way) are cache-confounded (disk/RAM KV-cache hits). To get a true cold 37k prefill (§3: ~25–30 s), bust the cache (vary the prompt, or clear the disk cache / restart the server — user action on ultravision).
 
-1. **Future multi-model serving:** if the user wants to experiment with more models (e.g., Qwen3.6, Qwen3.5, etc.), the two-server approach scales but adds memory overhead. Alternative: run Ollama or LM Studio as a multi-model server (convenient but loses Splash's optimizations).
+1. **Ollama model library:** explore Ollama's model registry to find experimental models (GGUF format). Ollama provides easy model switching without the memory overhead of running two Splash instances.

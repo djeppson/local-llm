@@ -209,8 +209,14 @@ def scenario(args, prompt, label_prefix):
     lock = threading.Lock()
 
     def worker(i):
+        # Add a unique nonce to each stream to break prefix caching.
+        # Without this, identical prompts across streams create cache hits
+        # that don't reflect real-world concurrent load.
+        import uuid
+        nonce = uuid.uuid4().hex[:8]
+        unique_prompt = f"[{nonce}]\n\n{prompt}"
         r = run_stream(
-            args.base_url, args.model, prompt, args.output, f"{label_prefix}-{i + 1}",
+            args.base_url, args.model, unique_prompt, args.output, f"{label_prefix}-{i + 1}",
             controls, headers,
         )
         with lock:

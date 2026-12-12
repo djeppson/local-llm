@@ -4,12 +4,12 @@
 
 ## Current setup (2026-12-12)
 
-**Two concurrent Splash instances on ultravision:**
+**Two serving methods on ultravision:**
 
-- **`:8000`** — Qwen4-35B-A3B (MoE, 3B active), 50G memory cap, 96K context
-- **`:8001`** — Qwen3.8-27B (dense, hybrid linear attention + MTP), 35G memory cap, 96K context
+- **Splash (:8000):** Qwen4-35B-A3B (MoE, 3B active), 50G memory cap, 96K context
+- **Ollama (:11434):** experimental GGUF models, 20G budget, on-demand loading
 
-**Why two servers?** Splash is single-model per instance (no multi-model routing, no hot-swap). To A/B test different model architectures on the same hardware, you need separate instances on separate ports.
+**Why this architecture?** Splash is single-model per instance (no multi-model routing, no hot-swap). To experiment with different model architectures, you can either run multiple Splash instances (more memory overhead) or use Ollama as a multi-model server (convenient, on-demand loading, but loses Splash's optimizations).
 
 ## Running a new server (eval mode)
 
@@ -48,13 +48,13 @@ splash serve --model <model-name> \
   --max-context 96000
 ```
 
-**Example: Qwen3.8-27B on :8001**
+**Example: running a second Splash instance on a different port**
 
 ```bash
 export SPLASH_API_KEY='<long-random-string>'
 
 splash serve --model mlx-community/Qwen3.8-27B-4bit \
-  --host 0.0.0.0 --port 8001 \
+  --host 0.0.0.0 --port 8002 \
   --api-key "$SPLASH_API_KEY" \
   --allowed-host ultravision \
   --max-memory 35G \
@@ -64,19 +64,21 @@ splash serve --model mlx-community/Qwen3.8-27B-4bit \
   --max-context 96000
 ```
 
+**Note:** The current architecture uses Ollama (:11434) for multi-model serving instead of running multiple Splash instances. See [`machine/ultravision/README.md`](../machine/ultravision/README.md) for the Ollama setup.
+
 ### 4. Verify the server is running
 
 ```bash
-# Health check
+# Health check (replace <port> with your actual port)
 curl -sS -H "Authorization: Bearer $SPLASH_API_KEY" \
-  http://ultravision:8001/health
+  http://ultravision:<port>/health
 
 # List models
 curl -sS -H "Authorization: Bearer $SPLASH_API_KEY" \
-  http://ultravision:8001/v1/models
+  http://ultravision:<port>/v1/models
 
 # Test chat completion
-curl -sS http://ultravision:8001/v1/chat/completions \
+curl -sS http://ultravision:<port>/v1/chat/completions \
   -H "Authorization: Bearer $SPLASH_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"mlx-community/Qwen3.8-27B-4bit","messages":[{"role":"user","content":"Say hi in one word."}],"stream":false}'

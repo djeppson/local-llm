@@ -39,6 +39,26 @@ A fair server-method comparison needs the **same model** on different servers.
 
 ## Tooling
 
-**[`bench.py`](bench.py)** — the canonical workload for every server-method candidate: N concurrent streams × ~37k-token context (realistic prose, tokenizer-calibrated via a probe request), streaming measurement of TTFT + sustained decode rate, JSON output. Stdlib only; re-point `--base-url` per candidate (Splash / oMLX) so every method is measured on the same workload.
+**[`bench.py`](bench.py)** — the canonical workload for every server-method candidate: N concurrent streams × ~37k-token context (realistic prose, tokenizer-calibrated via a probe request), streaming measurement of TTFT + sustained decode rate, JSON output. Stdlib only; re-point `--base-url` per candidate (Splash / Ollama / oMLX) so every method is measured on the same workload.
+
+### Running against Ollama
+
+Ollama serves GGUF models on `:11434` with an OpenAI-compatible API. To benchmark a model served by Ollama:
+
+```bash
+# Pull the model first
+ollama pull qwen3.8:27b
+
+# Run the benchmark
+python3 bench.py \
+  --base-url http://localhost:11434/v1 \
+  --model qwen3.8:27b \
+  --scenarios single,3way \
+  --context 37000 \
+  --output 512 \
+  --json results/qwen3.8-ollama.json
+```
+
+**Note:** Ollama uses the llama.cpp backend (not MLX like Splash), so the performance numbers will differ. This is a **server-method difference**, not an architecture-class difference.
 
 Acceptance reference: [`llm-server/`](../llm-server/README.md) §3 (single ~40–46 tok/s; 3-way ~22–28 each / ~70–80 agg; cold 37k prefill ~25–30 s).

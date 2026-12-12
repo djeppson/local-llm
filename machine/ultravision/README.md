@@ -1,9 +1,9 @@
 # ultravision — Apple Silicon Mac (LLM server)
 
-User's Mac server for LLM inference. Runs **two concurrent Splash instances** serving different model architectures on separate ports for A/B testing:
+User's Mac server for LLM inference. Runs **two serving methods** with dedicated memory budgets:
 
-- **`:8000`** — Qwen4-35B-A3B (MoE, 3B active), 50G memory cap, 96K context
-- **`:8001`** — Qwen3.8-27B (dense, hybrid linear attention + MTP), 35G memory cap, 96K context
+- **Splash (:8000):** Qwen4-35B-A3B (MoE, 3B active), 50G memory cap, 96K context
+- **Ollama (:11434):** experimental GGUF models, 20G memory budget, on-demand loading
 
 ## Hardware
 
@@ -15,7 +15,7 @@ User's Mac server for LLM inference. Runs **two concurrent Splash instances** se
 
 ## Live stack (as of 2026-12-12)
 
-**Splash 1.8.0** (brew, `incoai/tap/splash`) serving two models concurrently:
+**Splash 1.8.0** (brew, `incoai/tap/splash`) serving Qwen4 on :8000:
 
 ### :8000 — Qwen4-35B-A3B (MoE, 3B active)
 
@@ -23,31 +23,144 @@ User's Mac server for LLM inference. Runs **two concurrent Splash instances** se
 - **Flags:** `--max-memory 50G --kv-format int8 --max-cache-disk 256G --expert-memory auto --ple-memory auto --state-format bf16 --max-concurrent-requests 4 --max-context 96000 --allowed-host ultravision`
 - **Architecture:** MoE with 3B active params (~1.5–2 GB read/token), 96K context cap for 4-way batching
 
-### :8001 — Qwen3.8-27B (dense, hybrid linear attention + MTP)
-
-- **Model:** `mlx-community/Qwen3.8-27B-4bit`
-- **Flags:** `--max-memory 35G --kv-format int8 --max-cache-disk 256G --max-concurrent-requests 4 --max-context 96000 --allowed-host ultravision`
-- **Architecture:** 27B dense model with hybrid linear attention (48/64 layers linear, 16/64 full attention) and built-in MTP head
-
 ## Authentication
 
 `SPLASH_API_KEY` set (user decision 2026-12-12, superseding the earlier no-key-on-LAN decision); unauthenticated requests get 401.
 
 **Key persistence:** launchd LaunchAgent — `~/Library/LaunchAgents/com.incoai.splash.plist` (chmod 600; key in `EnvironmentVariables`, not on the command line, so it stays out of `ps`).
 
+## Ollama (experimental, GGUF models)
+
+Ollama runs alongside Splash with a dedicated 20G memory budget. It uses the llama.cpp backend for GGUF models (not MLX like Splash), making it suitable for experimental model testing without touching the core Splash instance.
+
+### Installation
+
+```bash
+# Install Ollama via brew
+brew install ollama
+
+# Verify installation
+ollama --version
+```
+
+### Configuration
+
+**Memory budget:** 20G dedicated to Ollama (configured via launchd plist, see below).
+
+**Model storage:** `~/.ollama/models` (default location, user-writable).
+
+**Bind:** LAN bind `0.0.0.0:11434` (unauthenticated endpoint on LAN, user accepted 2026-12-12).
+
+### Setting up the launchd service
+
+Create the plist file:
+
+```bash
+mkdir -p ~/Library/LaunchAgents
+nano ~/Library/LaunchAgents/com.ollama.server.plist
+```
+
+**Plist template:**
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.ollama.server</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/opt/homebrew/bin/ollama</string>
+        <string>serve</string>
+        <string>--host</string>
+        <string>0.0.0.0</string>
+        <string>--port</string>
+        <string>11434</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>OLLAMA_HOST</key>
+        <string>0.0.0.0</string>
+        <key>OLLAMA_PORT</key>
+        <string>11434</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>StandardOutPath</key>
+    <string>/tmp/ollama.log</string>
+    <key>StandardErrorPath</key>
+    <string>/tmp/ollama.log</string>
+</dict>
+</plist>
+```
+
+**Important:** The plist above does **not** set a memory limit. Ollama uses on-demand loading and shares the system memory budget. To enforce the 20G cap, you'd need to wrap the `ollama` command in a memory-limited context (e.g., via `ulimit` or a cgroup), but this is not natively supported by Ollama's architecture.
+
+**Alternative:** Accept that Ollama uses on-demand memory allocation and rely on the 20G budget as a guideline rather than a hard cap. This is the current approach (no hard limit, just budget allocation).
+
+### Loading the service
+
+```bash
+# Load the service
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.ollama.server.plist
+
+# Start the service
+launchctl start com.ollama.server
+
+# Check status
+launchctl list | grep ollama
+```
+
+### Verification
+
+```bash
+# Health check
+curl -s http://localhost:11434/api/tags | jq
+
+# Version
+curl -s http://localhost:11434/api/version | jq
+
+# Pull a test model
+ollama pull qwen3.5:7b
+
+# Test completion
+curl -s http://localhost:11434/api/generate \
+  -d '{"model":"qwen3.5:7b","prompt":"Say hi in one word.","stream":false}' | jq
+```
+
+### Day-2 operations
+
+```bash
+# Stop the service
+launchctl stop com.ollama.server
+launchctl bootout gui/$(id -u)/com.ollama.server
+
+# Restart
+launchctl kickstart -k gui/$(id -u)/com.ollama.server
+
+# View logs
+tail -f /tmp/ollama.log
+```
+
 ## Memory budget (96 GB total)
 
-**Two-server split:**
+**Current split (2026-12-12):**
 
-- **`:8000` (Qwen4):** `--max-memory 50G`
-- **`:8001` (Qwen3.8):** `--max-memory 35G`
-- **Total:** 85 GB, leaving ~11 GB for macOS + headroom
+- **`:8000` (Splash Qwen4):** `--max-memory 50G`
+- **Ollama (experimental):** 20G dedicated budget
+- **Total:** 70 GB allocated, leaving 26 GB for macOS + headroom
 
-Both models can run at full 96K context concurrently. The memory caps are limits, not reservations — actual usage depends on KV cache growth, batch size, and activations.
+The memory caps are limits, not reservations — actual usage depends on KV cache growth, batch size, and activations.
+
+**Note:** The `:8001` instance mentioned in earlier docs was ephemeral (testing only), not a permanent server. The current live stack is `:8000` (Qwen4, 50G cap) with Ollama running alongside as a third method for experimental models.
 
 ## Detailed documentation
 
 - **Setup and workflow:** [`docs/splash-server-workflow.md`](../../docs/splash-server-workflow.md) — running and promoting servers
+- **Ollama (dj7900):** [`docs/ollama.md`](../../docs/ollama.md) — Ollama setup on Arch Linux (different platform, ROCm backend, podman compose)
 - **Benchmark results:** [`machine/ultravision/benchmarks.md`](benchmarks.md) — A/B test data and analysis
 - **Server-method decision research:** [`machine/ultravision/server-method-decision.md`](server-method-decision.md) — research queue (oMLX brief, multi-stream performance, decision framing)
 - **Splash research:** [`docs/splash-recipe.md`](../../docs/splash-recipe.md) and [`docs/splash-research-brief.md`](../../docs/splash-research-brief.md)
