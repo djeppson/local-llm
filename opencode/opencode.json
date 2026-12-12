@@ -167,48 +167,35 @@
     },
     "ultravision": {
       "models": {
-        "mlx-community/Qwen3.8-27B-8bit": {
-          "name": "Qwen3.8-27B-8bit (ultravision)",
+        "mlx-community/Qwen4-35B-A3B-4bit": {
+          "name": "Qwen4-35B-A3B-4bit (ultravision)",
           "limit": {
-            "context": 65536
+            "context": 131072
           },
           "settings": {
             "max_completion_tokens": 16384,
-            "reasoningEffort": "medium"
+            "reasoningEffort": "low"
           },
           "capabilities": {
+            "input": [
+              "text",
+              "image"
+            ],
             "reasoning": {
               "supported": true,
               "effort": [
                 "low",
-                "medium",
-                "xhigh"
-              ]
-            }
-          }
-        },
-        "mlx-community/Qwen3.8-27B-4bit": {
-          "name": "Qwen3.8-27B-4bit (ultravision)",
-          "limit": {
-            "context": 65536
-          },
-          "settings": {
-            "max_completion_tokens": 16384,
-            "reasoningEffort": "medium"
-          },
-          "capabilities": {
-            "reasoning": {
-              "supported": true,
-              "effort": [
-                "low",
-                "medium",
+                "high",
                 "xhigh"
               ]
             }
           }
         }
       },
-      "name": "ultravision (vllm-metal)",
+      "name": "ultravision (splash)",
+      "env": [
+        "SPLASH_API_KEY"
+      ],
       "package": "@opencode/ai/providers/openai-compatible",
       "settings": {
         "baseURL": "http://ultravision:8000/v1"
