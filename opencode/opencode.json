@@ -170,7 +170,7 @@
         "mlx-community/Qwen3.8-27B-8bit": {
           "name": "Qwen3.8-27B-8bit (ultravision)",
           "limit": {
-            "context": 96000
+            "context": 65536
           },
           "settings": {
             "max_completion_tokens": 16384,
@@ -190,7 +190,7 @@
         "mlx-community/Qwen3.8-27B-4bit": {
           "name": "Qwen3.8-27B-4bit (ultravision)",
           "limit": {
-            "context": 96000
+            "context": 65536
           },
           "settings": {
             "max_completion_tokens": 16384,
