@@ -16,6 +16,30 @@ User's Mac server for LLM inference. Runs vllm-metal (vLLM on Metal) as an OpenA
 - Serving `Qwen/Qwen3-0.6B` on `:8000`, reachable at `ultravision.local:8000` (OpenAI-compatible `/v1/chat/completions`).
 - Note: Qwen3 models are hybrid-reasoning — with a small `max_tokens` the whole budget can be consumed by internal thinking (`finish_reason: "length"`). Expected behavior, not a bug.
 
+## Serving Qwen3.8-27B (immediate fallback for the research workload)
+
+Qwen4-35B-A3B is **not servable on vllm-metal today** — the paged hybrid runtime assumes one state kind per model and Qwen4 carries two (GDN + PLE). Tracked in the `.scratch/` handoff (upstream chain: vllm-metal issue #1485).
+
+Qwen3.8-27B (arch `Qwen3_5ForConditionalGeneration` — the same family row vllm-metal already serves) is on the supported-models list and fits 96 GB with room to spare: the 8-bit MLX checkpoint is ~29.5 GB of weights.
+
+```bash
+# stop the Qwen3-0.6B smoke-test server first (port 8000)
+pkill -f vllm
+
+source ~/.venv-vllm-metal/bin/activate
+vllm serve mlx-community/Qwen3.8-27B-4bit \
+  --host 0.0.0.0 --port 8000 \
+  --max-model-len 96000 \
+  --max-num-batched-tokens 4096 \
+  --enable-auto-tool-choice --tool-call-parser qwen3_coder \
+  --reasoning-parser qwen3
+```
+
+- First run downloads ~29.5 GB (6 shards).
+- Flags follow the official "Recipes by Mac Memory" pattern (16 GB tier) scaled up for 96 GB; `--max-model-len` is the knob if startup complains about memory.
+- If `--tool-call-parser qwen3_coder` is rejected by this version, drop the tool/reasoning flags — plain chat works without them.
+- Verify with `curl -s http://127.0.0.1:8000/v1/models`, then a chat completion; record measured throughput in `telemetry/` against the [`llm-server/`](../llm-server/README.md) §3 estimates.
+
 ## Trap: vllm-metal 0.34.0 Homebrew install is broken
 
 `brew install vllm-project/vllm-metal/vllm-metal` fails with:
@@ -26,7 +50,7 @@ ERROR: No matching distribution found for torchvision==0.30.0.dev20261013
 
 **Root cause:** the 0.34.0 formula pins the torch/torchvision/torchaudio nightly dev snapshots at exact dates (`dev20261013`). PyTorch's nightly index keeps a rolling window (~60 days) and pruned those snapshots around early December 2026. `torch` may still resolve from a local pip cache; `torchvision` has no source left.
 
-**Upstream status:** [vllm-project/vllm-metal#1546](https://github.com/vllm-project/vllm-metal/pull/1546) (opened 2026-12-11) re-pins all three to `dev20261130` — "the last 2.16 nightly" (later snapshots are the 2.17 line; don't drift past it). Unmerged as of 2026-12-12; maintainer confirms v0.34.0/Homebrew "still need a release." The official `install.sh` path hits the same wall — don't bother with it.
+**Upstream status:** [vllm-project/vllm-metal#1546](https://github.com/vllm-project/vllm-metal/pull/1546) (opened 2026-12-11) re-pins all three to `dev20261130` — "the last 2.16 nightly" (later snapshots are the 2.17 line; don't drift past it). **Merged 2026-12-12** — the fix lands in the next vllm-metal release; until then the venv workaround stands. The official `install.sh` path hits the same wall on 0.34.0 — don't bother with it.
 
 ## Workaround (manual venv — what actually worked)
 

@@ -2,7 +2,7 @@
 
 **Goal:** An Infinity Code session tested against the `critter` repo reported "it turns out this session doesn't have shell or filesystem access" even after the user fixed a missing-tools problem with `infinity rap install --user --crate sandbox-local`. This handoff exists to finish the diagnosis on the host, apply the fix, verify, and record the trap so sandbox-local's tools (`execute_command`, `read_file`, `edit_file`, `grep`, …) actually reach sessions.
 
-**State:** Diagnosis complete at source level (read-only; no files modified). Fix **not applied**. Next: user runs the host-side confirmation commands (below), then applies the chosen fix option, verifies with a fresh session, and we record the trap in the knowledge base.
+**State (2026-12-12):** Step 1 host confirmation **done** — PATH hypothesis **confirmed**: `sudo -u infinity-agent sh -c 'command -v sandbox-local'` → empty, exit 1; `test -x /home/jeppson/.cargo/bin/sandbox-local` as infinity-agent → reachable (home traversal fine); `bwrap` present at `/usr/bin/bwrap` (hypothesis 3 eliminated). Decision: **option B** — `Environment=PATH=` in the unit (user expects lots of future RAP tool work). User then reported the TUI warning `failed to start RAP server: server exited before emitting port` — **whether the unit change was applied + daemon-reload + restart is unconfirmed**. This exact string is ambiguous by design: it appears both when `sh -c "sandbox-local"` can't find the binary (sh exits 127 → empty stdout) and when the binary is found but dies before its first stdout line — the daemon **discards the child's stderr** (`spawn_rap_server`, rap_servers.rs: `Stdio::null()`), so the real error is invisible in the TUI. Early-exit paths in sandbox-local `main()` before the `{"port": N}` println: `File::create(<cwd>/.infinity/sandbox/rap-sandbox.log).expect(...)` panic if the session repo isn't writable by infinity-agent (e.g. a session in the group-RO `ia` repo), or the `TcpListener::bind` error. **bwrap is NOT involved at boot** — only at command execution. Next: host triage — (1) `systemctl show infinity-agent -p Environment` (did the unit env land?), (2) manual spawn repro with stderr visible, (3) check `<repo>/.infinity/sandbox/` + journal. Then Step 4 record.
 
 ## Topology facts a fresh agent needs
 
@@ -30,14 +30,14 @@ Both 1 and 2 converge on the same plan; hypothesis 1 predicts a brand-new sessio
 
 ## Plan (presented to the user, awaiting confirmation)
 
-**Step 1 — confirm on the host** (user runs):
+**Step 1 — confirm on the host** (user runs) — **DONE 2026-12-11: PATH confirmed (exit 1, empty); binary reachable as infinity-agent; bwrap present**:
 
 - `sudo -u infinity-agent sh -c 'command -v sandbox-local'` → expect empty (confirms PATH)
 - `sudo -u infinity-agent test -x /home/jeppson/.cargo/bin/sandbox-local && echo reachable` → confirms the daemon *could* execute it if it found the name
 - `command -v bwrap`
 - In the TUI, watch daemon Info lines: `Loaded N RAP tool(s)` vs `Warning: failed to start RAP server: …`
 
-**Step 2 — fix** (user's choice):
+**Step 2 — fix** — **DECIDED 2026-12-11: option B** (user: "likely focus on a lot of tool work" → B fixes every future cargo-installed RAP tool at once):
 
 - **A (matches existing infinity-binary pattern):** `sudo install -m 755 /home/jeppson/.cargo/bin/sandbox-local /usr/local/bin/sandbox-local`. Consistent with how `/usr/local/bin/infinity` is handled; downside: re-copy after any `infinity rap update`.
 - **B (fixes every future RAP tool at once):** add `Environment=PATH=/home/jeppson/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin` to the unit. Robust against `rap update`, but a live-unit change (sudo + `systemctl restart infinity-agent`) that couples the unit to jeppson's home.
@@ -46,9 +46,9 @@ Both 1 and 2 converge on the same plan; hypothesis 1 predicts a brand-new sessio
 
 **Step 4 — record:** add the trap to `docs/infinity-agent-user.md` (Traps section) and the machine note, per repo pattern. Propose edits; user reviews diff and commits (propose-and-review policy).
 
-## Open question for the user
+## Open question for the user — settled 2026-12-11
 
-Were the post-install retries in the **same** TUI session or a new one? Same-session → cache also in play; brand-new session failing → purely PATH. Settled by Step 1 in 30 seconds.
+Moot: the daemon restart in Step 3 clears every cached toolset regardless, and PATH is confirmed as the blocker by Step 1.
 
 ## Suggested skills
 
