@@ -1,6 +1,6 @@
 # Handoff: get Qwen4-35B-A3B running on ultravision
 
-**Goal (narrowed 2026-12-12):** Get Qwen4-35B-A3B **running** on ultravision (Mac Studio M5 Ultra, 96 GB unified) — serving, verified with a chat completion. **Not** benchmarking, telemetry, or performance tuning: that whole program moved to [`handoff-ultravision-benchmark.md`](handoff-ultravision-benchmark.md) for some other time. This handoff is about *making the model work*, full stop.
+**Goal (narrowed 2026-12-12):** Get Qwen4-35B-A3B **running** on ultravision (Mac Studio M5 Ultra, 96 GB unified) — serving, verified with a chat completion. This handoff is about *making the model work*.
 
 **Session driver:** this OpenCode session runs via ollama on dj7900 (containerized on dj7900). The ultravision fallback is **not** the session's provider and is no longer needed as one — the user carries out the ultravision-side actions; this session prepares recipes and verifies over the LAN.
 
