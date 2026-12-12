@@ -13,8 +13,9 @@ User's Mac server for LLM inference. Runs **Splash** (incoai/splash) as the Open
 
 ## Live stack (as of 2026-12-12)
 
-- **Splash 1.8.0** (brew, `incoai/tap/splash`) serving **`mlx-community/Qwen4-35B-A3B-4bit`** on `:8000` — verified from the dj7900 container 2026-12-12: chat completion + vision, decode 290.9–321.7 tok/s, prefill 749–1418 tok/s, TTFT 38–68 ms, DFlash2 speculation active. Flags: `--max-memory 60G --kv-format int8 --max-cache-disk 256G --expert-memory auto --ple-memory auto --state-format bf16 --max-concurrent-requests 1 --max-context 262144 --allowed-host ultravision` (disk survey: 813 GiB free).
+- **Splash 1.8.0** (brew, `incoai/tap/splash`) serving **`mlx-community/Qwen4-35B-A3B-4bit`** on `:8000` — verified from the dj7900 container 2026-12-12: chat completion + vision, decode 290.9–321.7 tok/s, prefill 749–1418 tok/s, TTFT 38–68 ms, DFlash2 speculation active. Flags: `--max-memory 60G --kv-format int8 --max-cache-disk 256G --expert-memory auto --ple-memory auto --state-format bf16 --max-concurrent-requests 4 --max-context 96000 --allowed-host ultravision` (disk survey: 813 GiB free). Concurrency 4 × 96K context is the live tuning point — the 4-way batch is the goal, so context is capped at 96000 rather than the model's 1M native.
 - **Auth:** `SPLASH_API_KEY` set (user decision 2026-12-12, superseding the earlier no-key-on-LAN decision); unauthenticated requests get 401 (negative test verified from the dj7900 container 2026-12-12); chat page/`/health`/`/ready` stay open by Splash design. **Key persistence: launchd LaunchAgent** — `~/Library/LaunchAgents/com.incoai.splash.plist` (chmod 600; key in `EnvironmentVariables`, not on the command line, so it stays out of `ps`; `RunAtLoad` + `KeepAlive` — Splash starts at GUI login and is restarted if it dies; applied + verified 2026-12-12).
+  - **Note (for future ultravision work):** the current setup uses a static, long-lived API key with no expiration. This is a deliberate trade-off for a single-user LAN server, but it's worth reconsidering when you next work on ultravision — ephemeral, scoped credentials would be more aligned with modern guidance.
 - **vllm-metal 0.34.0** (plugin) + **vllm 0.34.0+cpu** (core), installed in a manual venv at `~/.venv-vllm-metal` — **not** brew; see trap below. **Stopped 2026-12-12** (`pkill -f vllm`); kept as rollback (command in the section below).
 - Torch stack: `torch 2.16.0.dev20261130` / `torchvision 0.30.0.dev20261130` / `torchaudio 2.11.0.dev20261130` — nightly override, deliberate (see trap).
 - Note: Qwen3 models are hybrid-reasoning — with a small `max_tokens` the whole budget can be consumed by internal thinking (`finish_reason: "length"`). Expected behavior, not a bug. (Qwen4 is hybrid-reasoning too — `/v1/models` reports `reasoning.thinks: true`, default effort `high`.)
@@ -48,7 +49,7 @@ vllm serve mlx-community/Qwen3.8-27B-4bit \
 
 ## Serving Qwen4-35B-A3B via Splash (live — verified 2026-12-12)
 
-Splash ([incoai/splash](https://github.com/incoai/splash), Apache-2.0) serves Qwen4-35B-A3B today — 1.7.6 (2026-12-04) added it; **run 1.8.0+** (+16.5% agent decode, NVFP4 KV option). Recipe researched 2026-12-12 (full sourced version in `.scratch/research-splash-recipe.md` while that handoff is live).
+Splash ([incoai/splash](https://github.com/incoai/splash), Apache-2.0) serves Qwen4-35B-A3B today — 1.7.6 (2026-12-04) added it; **run 1.8.0+** (+16.5% agent decode, NVFP4 KV option). Recipe researched 2026-12-12 (full sourced version in [`docs/splash-recipe.md`](../../docs/splash-recipe.md), with the research brief alongside it).
 
 ```bash
 brew install incoai/tap/splash   # or Splash.dmg from releases; splash --version → 1.8.x
@@ -65,8 +66,8 @@ splash serve --model mlx-community/Qwen4-35B-A3B-4bit \
   --expert-memory auto \
   --ple-memory auto \
   --state-format bf16 \
-  --max-concurrent-requests 1 \
-  --max-context 262144
+  --max-concurrent-requests 4 \
+  --max-context 96000
 ```
 
 - **Artifact:** start with `mlx-community/Qwen4-35B-A3B-4bit` (vision tower included; **not** Unsloth's MLX 4-bit — those uploads are text-only). Fallback if quality is marginal: `unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M` (23.66 GB shards; ~33.5 GiB resident with the PLE table; needs `--mmproj` for vision).
@@ -75,7 +76,7 @@ splash serve --model mlx-community/Qwen4-35B-A3B-4bit \
 - **Host-header validation:** Splash checks the `Host` header against an allowlist. The bare-IP form (`http://192.168.7.11:8000/v1`) passes by default; a **hostname** form (`http://ultravision:8000/v1`) 403s ("Host ultravision is not allowed") unless `--allowed-host ultravision` is in the serve args. The flag is **additive** — verified 2026-12-12 that localhost clients on ultravision itself are unbroken with it set. The live LaunchAgent plist carries it; any client using the hostname form depends on it.
 - **`--max-cache-disk 256G`** overrides the documented 32 GiB auto cap — disk survey done 2026-12-12: 813 GiB free, value confirmed.
 - **Stop/rollback:** Splash is launchd-managed — stop with `launchctl bootout gui/$(id -u)/com.incoai.splash` (Ctrl+C no longer applies); restore the fallback with the `vllm serve` command in the section above.
-- **Verified from the dj7900 container 2026-12-12:** `/v1/models` (with bearer) lists `mlx-community/Qwen4-35B-A3B-4bit` (262144 ctx, `vision: true`); chat completion + vision probe passed (decode 290.9–321.7 tok/s; DFlash2 active).
+- **Verified from the dj7900 container 2026-12-12:** `/v1/models` (with bearer) lists `mlx-community/Qwen4-35B-A3B-4bit` (96000 ctx, `vision: true`); chat completion + vision probe passed (decode 290.9–321.7 tok/s; DFlash2 active).
 
 ## Trap: vllm-metal 0.34.0 Homebrew install is broken
 

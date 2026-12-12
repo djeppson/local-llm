@@ -1,6 +1,6 @@
 # Splash research recipe — Qwen4-35B-A3B serving on ultravision (M5 Ultra, 96 GB)
 
-> Research artifact produced 2026-12-12 per `.scratch/research-brief-splash.md`. Web research only: no SSH to ultravision, no commands run there, no other files modified. Nothing here is verified on the target machine; the verification checklist is at the end. Flag names, defaults, and numbers are quoted from Splash docs fetched from `raw.githubusercontent.com/incoai/splash/main/docs/*` on 2026-12-12 (Splash **1.8.0**, GitHub release published 2026-12-09T07:53:58Z). Where the research brief asserted a number that could not be confirmed, it is flagged.
+> Research artifact produced 2026-12-12 per [`docs/splash-research-brief.md`](splash-research-brief.md). Web research only: no SSH to ultravision, no commands run there, no other files modified. Nothing here is verified on the target machine; the verification checklist is at the end. Flag names, defaults, and numbers are quoted from Splash docs fetched from `raw.githubusercontent.com/incoai/splash/main/docs/*` on 2026-12-12 (Splash **1.8.0**, GitHub release published 2026-12-09T07:53:58Z). Where the research brief asserted a number that could not be confirmed, it is flagged.
 
 ______________________________________________________________________
 
@@ -55,8 +55,8 @@ splash serve --model mlx-community/Qwen4-35B-A3B-4bit \
   --expert-memory auto \
   --ple-memory auto \
   --state-format bf16 \
-  --max-concurrent-requests 1 \
-  --max-context 262144
+  --max-concurrent-requests 4 \
+  --max-context 96000
 ```
 
 **GGUF route (if MLX-4bit quality is insufficient):**
@@ -71,8 +71,8 @@ splash serve --model unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M \
   --expert-memory auto \
   --ple-memory auto \
   --state-format bf16 \
-  --max-concurrent-requests 1 \
-  --max-context 262144
+  --max-concurrent-requests 4 \
+  --max-context 96000
 ```
 
 **Flags deliberately not set (defaults are what you want):**
@@ -81,7 +81,7 @@ splash serve --model unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M \
 | -- | -- |
 | `--draft-model` | README: each supported model family pairs "a matching DFlash2 draft selected automatically"; models.md §Drafts names `RadixArk/Qwen4-35B-A3B-Dflash2` as the Qwen4 family draft. 1.8.0 notes: an unpinned online CLI start also picks up Inco's 0.79 GB DFlash2 draft automatically. Leave unset. |
 | `--default-reasoning-effort` / `--reasoning-effort` / `--thinking-token-budget` / `--thinking-end-text` / `--strict-thinking` | Reasoning follows the model's chat-template default (README §Use the API); server-side knobs exist (server.md server-options table) — tune later if unwanted thinking output appears. There is no bare `--thinking` flag in the fetched docs. |
-| `--max-concurrent-requests` | Default **4** (range 1–8, server.md server options). The recipe sets `1` — single-stream is the goal; raise only for parallel clients. (`--max-requests` and `--max-concurrent-inference` do not appear in any fetched doc.) |
+| `--max-concurrent-requests` | Default **4** (range 1–8, server.md server options). The recipe sets `4` — the live tuning point is a 4-way batch; context is capped to feed it. (`--max-requests` and `--max-concurrent-inference` do not appear in any fetched doc.) |
 | `--mmproj` (+`--model-dir`) | Not needed on the MLX route: the MLX checkpoint ships its vision tower (models.md: "An MLX target uses its own vision tower unless `--language-only` is set"). **GGUF route: without an mmproj projector "a GGUF serves text only"** (models.md) — supply one via `--mmproj` + `--model-dir` if you take the GGUF route and want vision. |
 | `--idle-release` | Default `10m` (server.md): after 10 idle minutes the engine unwires memory and frees weights + prefix cache, writing the SSD cache first. Applies to hub-served models too — not a no-op. `off` keeps everything. |
 | `--language-only` | Leave OFF — you want vision |
@@ -152,7 +152,7 @@ ______________________________________________________________________
 - Explicit `--max-memory 60G` is the recommended starting point: leaves ~36 GB for macOS, the browser/TUI, the PLE SSD working set, and headroom. server.md explicitly notes that on a Mac that also runs other applications, `--max-memory` is the mechanism that leaves them room.
 - Weights resident: ~23.7 GB (GGUF Q4 route) or comparable for MLX 4-bit. PLE table: ~10.7 GiB (validate.md). KV cache: INT8 quantized by default for Qwen4; at 1M context this dominates — see context sizing below.
 
-**Concrete flag set (the copy-pasteable block above is this):** `--max-memory 60G --kv-format int8 --expert-memory auto --ple-memory auto --state-format bf16 --max-concurrent-requests 1 --max-cache-disk 256G --max-context 262144`.
+**Concrete flag set (the copy-pasteable block above is this):** `--max-memory 60G --kv-format int8 --expert-memory auto --ple-memory auto --state-format bf16 --max-concurrent-requests 4 --max-cache-disk 256G --max-context 96000`.
 
 **Rationale per flag:**
 
@@ -160,7 +160,7 @@ ______________________________________________________________________
 - `--kv-format int8`: Qwen4 KV default per README; halves KV footprint vs FP16. `nvfp4` exists for Qwen4 (README) but is **unvalidated for this model in this stack** — do not enable without a quality eval.
 - `--state-format bf16`: recurrent-state storage; server.md documents exactly two values, `fp32` (default) or `bf16` — **there is no `q8` value**. `bf16` halves state size vs FP32 (README settings table). The separate `--cached-states` knob (default `int8`, or `exact`) governs cached recurrent states.
 - `--max-cache-disk 256G`: SSD cache on by default; the `auto` default "follows the volume, a quarter of its free space beyond a floor of 10 GiB (5% of a volume under 200 GiB), **at most 32 GiB**" (server.md server options) — so `256G` is an explicit override of that cap, not a default. Confirm actual free disk on ultravision before committing to this number — **unverified** (no disk survey done).
-- `--max-context 262144`: caps KV growth at a sane level for a single-user coding session. The model supports 1,048,576 tokens natively (release 1.7.6), but at 1M context the KV cache will exceed any sane unified-memory budget with INT8 KV. 262K is already a large single-session context. If longer contexts are needed, raise this and watch `--kv-format int8` + SSD KV ("KV on the SSD", server.md §KV on the SSD).
+- `--max-context 96000`: caps KV growth at a sane level for a multi-stream coding session. The model supports 1,048,576 tokens natively (release 1.7.6), but at 1M context the KV cache will exceed any sane unified-memory budget with INT8 KV. 96K is the live tuning point — large enough for realistic agent context while leaving room for a 4-way batch. If longer contexts are needed, raise this and watch `--kv-format int8` + SSD KV ("KV on the SSD", server.md §KV on the SSD).
 
 **Unresolved:** exact automatic-budget behavior at 96 GB is documented as unmeasured ("larger Macs were not measured"). The explicit `--max-memory` sidesteps this — which is why it's in the recipe.
 
@@ -176,7 +176,7 @@ ______________________________________________________________________
 | Tools / function calling | OpenAI Chat Completions API with `tools` parameter works out of the box; `--sampling-default NAME=VALUE` (repeatable) overrides sampling fields per api.md §Sampling | api.md. No special flag needed for tools. Whether Qwen-family sampling defaults are applied automatically is **unverified** in the fetched docs. |
 | DFlash2 draft | `--draft-model` — **default is the family's released DFlash2 draft**, auto-selected for Qwen4-35B-A3B (`RadixArk/Qwen4-35B-A3B-Dflash2`, named in models.md §Drafts; 1.7.6 release notes). 1.8.0 notes: an unpinned online CLI start also picks up Inco's 0.79 GB DFlash2 draft automatically; offline starts keep the cached RadixArk draft. Switching drafts starts a fresh persistent prefix cache. | server.md server options; models.md §Drafts. Leave unset; the auto-selection is the documented default. |
 | Logging | No `--log-file` flag in the fetched docs | server.md §Files Splash writes: data dir `~/Library/Application Support/Splash`, HF cache, `$TMPDIR/splash-cache-*` (SSD cache), crash traces only with `SPLASH_CRASH_TRACE=1`. Console output is the human-readable surface. |
-| Concurrency | `--max-concurrent-requests` (default **4**, range 1–8) | The recipe sets `1` for single-stream use. (`--max-requests`/`--max-concurrent-inference` appear in no fetched doc.) |
+| Concurrency | `--max-concurrent-requests` (default **4**, range 1–8) | The recipe sets `4` for a 4-way batch. (`--max-requests`/`--max-concurrent-inference` appear in no fetched doc.) |
 | Request size | 128 MiB default limit (`--max-request-size`) | api.md. Only relevant for huge multimodal payloads. |
 | WebUI | `--no-webui` available to disable | server.md. Not needed unless the WebUI is unwanted. |
 
@@ -244,7 +244,7 @@ All from the research container's perspective against `http://<ultravision-ip>:8
 | oMLX release notes (172.1 tok/s figure) | github.com/jundot/omlx releases | 2026-12-12 |
 | note.com article (Splash 1.0, 2026-09-22) | note.com/ai_driven/n/nca9a2e866982 | 2026-12-12 |
 | machine/ultravision/README.md (vllm-metal venv install + serve/rollback) | local repo | 2026-12-12 |
-| Research brief | `.scratch/research-brief-splash.md` | 2026-12-12 |
+| Research brief | [`docs/splash-research-brief.md`](splash-research-brief.md) | 2026-12-12 |
 
 Saved tool-output copies (large fetches): server.md → `/root/.local/share/opencode/tool-output/tool_268cf2f93001kpnl1tiiBzf85p`; models.md → `tool_268d1096d001VwMALQYqPx2LbU`; api.md → `tool_268d14a72001PKNcL5QNA8Bb7I`.
 

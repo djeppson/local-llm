@@ -55,3 +55,29 @@ vllm-metal's hybrid runtime assumes **one state kind per model**; PLE is a secon
 - `diagnose` — if the Splash serve fails in a non-obvious way.
 - `handoff-lifecycle` — this handoff's digestion (sec-review exit gate on removal).
 - `grill-me` — if the later benchmark/decision work needs stress-testing.
+
+## Security Review (sec-review · 2026-12-12)
+
+Result: PASS — no Critical-severity findings; all 4 areas complete. 5 High + 1 Low addressed per user decision (accepted/deferred with documented rationale, below).
+
+## Decisions (2026-12-12)
+
+- SE-1 (static long-lived key, no expiration): **accepted for now** — deliberate trade-off for a single-user LAN server. Nudge to reconsider recorded in `machine/ultravision/README.md` (see below).
+- SE-2 (credential scope/lifetime not specified): **accepted for now** — same rationale as SE-1.
+- NE-1 (trust boundary unstated): **accepted for now** — LAN trusted by design.
+- NE-2 (credential-bearing endpoint to lower-trust position): **accepted for now** — same rationale as NE-1.
+- NE-3 (`bench.py` can't authenticate): **deferred** — not fixing the code now. API-key requirement flagged in `handoff-ultravision-benchmark.md` for the future agent.
+- NE-4 (launchd outlives the task): **accepted** — that's the point of `KeepAlive`.
+
+Findings recorded below for the trail:
+
+- SE: complete
+  - concern: static, long-lived API key (`SPLASH_API_KEY`) for auth, stored in a launchd plist with no expiration, where the joint guidance recommends ephemeral, scoped credentials that expire when the job completes | where: machine/ultravision/README.md §"Live stack" + docs/splash-recipe.md §"Serve" | severity: High | CWE: CWE-522
+  - concern: the credential is touched (generated, persisted, used) but its scope or lifetime is never specified — only how it's verified live via the 401 negative test | where: .scratch/handoff-qwen4-ultravision.md §"Chosen path" + machine/ultravision/README.md §"Serving Qwen4-35B-A3B via Splash" | severity: High | CWE: (operational)
+- NE: complete
+  - concern: the material states a listener is opened on the LAN without ever stating its trust boundary at the client end — it documents the 0.0.0.0:8000 bind and "unauthenticated on the LAN" exposure, but who may reach `:8000` and from which position is left unstated | where: docs/splash-recipe.md §"Q4 — Serve flags" (LAN bind / Auth rows) + §"Q6 — Traps & gotchas" item 1 | severity: High | CWE: CWE-306
+  - concern: the material exposes a credential-bearing endpoint to a lower-trust position without naming the trusted peer set — `/v1/chat/completions` is reachable from the shared LAN with no statement of which clients are trusted to present the key | where: machine/ultravision/README.md §"Live stack" (Auth bullet) + docs/splash-recipe.md §"Q4" Auth row | severity: High | CWE: CWE-923
+  - concern: the benchmark client is pointed at a LAN endpoint with no credential attached and no verification of the auth boundary — `bench.py` builds every request with only `headers={"Content-Type": "application/json"}` and a bare `--base-url`, never sending an `Authorization` header, so the credential-bearing endpoint is reached from a lower-trust position without a stated credential | where: machine/ultravision/bench.py `http_json()` (lines 74–84) + `run_stream()` (lines 114–118) + usage block (lines 12–16) | severity: High | CWE: CWE-923
+  - concern: the persistent listener is left alive past the task's purpose with no explicit kill/trap/verify attached to the same task — the launchd LaunchAgent (`RunAtLoad` + `KeepAlive`) means the `:8000` listener outlives the verification task with no bound to it | where: .scratch/handoff-qwen4-ultravision.md §"Chosen path" (resolved-conflict bullet) + machine/ultravision/README.md §"Live stack" (Auth bullet) | severity: Low | CWE: (operational)
+- CP: complete — no findings
+- SO: complete — no findings

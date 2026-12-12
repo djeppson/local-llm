@@ -28,7 +28,7 @@ Web search + fetch: the splash repo (README, docs/server.md, releases, issues), 
 
 ## Deliverable
 
-Write `.scratch/research-splash-recipe.md` (relative to the repo root):
+Write the recipe (now at [`docs/splash-recipe.md`](splash-recipe.md)):
 
 1. **TL;DR recipe** — exact copy-pasteable commands for the user to run on ultravision (macOS), in order, with expected output; include stopping the vllm fallback and the rollback command to restore it.
 1. **Answers to research questions 1–7**, each with sources.

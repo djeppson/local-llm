@@ -4,7 +4,7 @@
 Canonical scenario: N concurrent streams of a ~37k-token context against a
 live OpenAI-compatible server, measuring prefill (TTFT) and sustained decode
 rate. Written for the vllm-metal Qwen3.8-27B-4bit fallback baseline and
-re-pointed at Splash / oMLX trials (handoff `.scratch/handoff-qwen4-ultravision.md`,
+re-pointed at Splash / oMLX trials (see benchmark handoff,
 R2) so every server-method candidate is measured on the same workload.
 
 Stdlib only (runs on the host box; reaches the server over the LAN).
@@ -61,7 +61,7 @@ tokens (the 2026-12-12 first run did — `finish_reason: length` with zero
 visible content), in which case the reported rate is a conservative,
 thinking-inclusive number rather than the agent-content decode rate the
 §3 acceptance estimates. The thinking-vs-content split is the thing to
-resolve on re-run (handoff `.scratch/handoff-qwen4-ultravision.md`,
+resolve on re-run (see benchmark handoff,
 "Telemetry baseline").
 """
 

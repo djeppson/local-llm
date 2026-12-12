@@ -8,6 +8,8 @@
 
 **[`machine/ultravision/bench.py`](../machine/ultravision/bench.py)** — the canonical workload for every server-method candidate: N concurrent streams × ~37k-token context (realistic prose, tokenizer-calibrated via a probe request), streaming measurement of TTFT + sustained decode rate, JSON output. Stdlib only; re-point `--base-url` per candidate (Splash / oMLX / vllm-metal) so every method is measured on the same workload. Acceptance reference: llm-server §3 (single ~40–46 tok/s; 3-way ~22–28 each / ~70–80 agg; cold 37k prefill ~25–30 s). Smoke-tested 2026-12-12 (SSE usage capture, TTFT, reasoning-delta plumbing verified).
 
+**⚠️ API key requirement (sec-review 2026-12-12):** `bench.py` currently sends no `Authorization` header. It will 401 against the key-gated endpoint (`SPLASH_API_KEY`). Before running benchmarks on a key-gated server, extend `bench.py` to read the key (e.g. from an environment variable) and send it as a bearer token. This is tracked as NE-3 in the sec-review.
+
 ## Telemetry baseline (the R2 anchor) — first run INVALID
 
 - **First full run (2026-12-12): INVALID — do not use.** single @37k: 5.7 tok/s (TTFT 28 s); 3-way @37k: 16.3 tok/s each / 48.9 agg (TTFT ~1.6 s each). Reason: the whole 512-token completion budget was consumed by **internal reasoning** (`reasoning_tokens` = 512, `finish_reason: length`) — a 37k filler doc plus a summarize instruction puts Qwen3.8 into extended thinking, and thinking-decode over a repetitive context is not the agent-decode workload §3 estimates. Inconclusive, not a verdict.
