@@ -1,6 +1,6 @@
 # Handoff — "thinking loop" agent behaviour: diagnosis
 
-**Goal:** Diagnose why the agent gets stuck in a meta-reasoning loop (re-deliberating without committing to an action, burning the output-token limit) and whether it is caused by serving/sampling settings. **State:** diagnosis in progress; one config edit landed (default model line, see below). The qwen-replacement work is paused at the user's direction. Next: confirm the actual sampling parameters the servers apply, compare to Qwen's recommendations, and decide whether a config change (or a prompt/harness change) is the fix.
+**Goal:** Diagnose why the agent gets stuck in a meta-reasoning loop (re-deliberating without committing to an action, burning the output-token limit) and whether it is caused by serving/sampling settings. **State:** diagnosis in progress; one config edit landed (default model line, see below). The qwen-replacement work is paused at the user's direction. **2026-12-13 (evening):** the repetition-loop incident was captured verbatim from the session log (see symptom section), and Splash's penalty mechanism + recommended values were confirmed from its API docs — the fix is now a testable one-flag experiment on ultravision (see "Pending experiment"). User will resume tomorrow.
 
 ## The symptom (what the user observed)
 
@@ -35,9 +35,32 @@
 - **Explicit Qwen warning:** "DO NOT use greedy decoding, as it can lead to performance degradation and **endless repetitions**." And: `presence_penalty` can be raised 0–2 to reduce endless repetitions (but too high causes language mixing).
 - Implication for the diagnosis: a server defaulting to **greedy / low-temperature / no repetition penalty** is exactly the regime Qwen warns produces loops. Whether Ollama and Splash default differently is the open question.
 
+## Splash penalty mechanics (confirmed 2026-12-13 from its API docs)
+
+- Splash accepts `presence_penalty` and `frequency_penalty` (both in [-2, 2]) and `repetition_penalty` (positive), plus `min_p`, on **all** OpenAI-compatible routes (Chat Completions, text completions, Responses, Messages).
+- **Server default (the gap):** the Qwen family publishes **no penalties** in its `generation_config.json`, so current defaults are neutral (`presence` 0 / `frequency` 0 / `repetition` 1) + the family's published temp/top_p/top_k (1.0 / 0.95 / 20). Confirms our traffic receives **zero** server-side penalty — consistent with the verbatim-loop incident.
+- **How to set:**
+  - **Per request:** send the field in the OpenAI body; request values win over server defaults. No server change — ideal for A/B testing.
+  - **Server-wide:** `--sampling-default NAME=VALUE` (repeatable) sets the value requests that omit the field take. OpenCode sends **no** penalties at all (verified from its request body), so for agent traffic this flag is the only lever. `splash serve` refuses invalid values at startup (fail-fast on typos).
+  - **On ultravision:** Splash runs under launchd (`~/Library/LaunchAgents/com.incoai.splash.plist`, API key in `EnvironmentVariables`). Add the flag to `ProgramArguments`, then `launchctl bootout gui/$(id -u)/com.incoai.splash && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.incoai.splash.plist`.
+- **Semantics that matter for agents:**
+  - Penalties rewrite raw logits **before** temperature and apply to greedy requests too.
+  - `repetition_penalty` is multiplicative and counts **every prompt token** — tool-call syntax, prior tool calls, `think` markers. Splash's own docs warn `repetition_penalty > 1` **can delay tool calls, delay the end of reasoning, and change names copied from context** → **avoid for OpenCode agent traffic**.
+  - `presence_penalty` lowers the logit of every token already in the output → attacks verbatim repetition directly, lower risk for agents.
+- **Recommended value:** start `presence_penalty=1.0` (conservative for thinking+tools agent traffic; Qwen's own card recommends 1.5 for *non-thinking* chat — see section above). Sweep 1.0 → 1.5 if the loop persists. Keep `frequency_penalty=0` and `repetition_penalty` at its neutral 1.
+- **Doc source:** `/tmp/opencode/splash-api.md` + `/tmp/opencode/splash-server.md` (fetched 2026-12-12 from `raw.githubusercontent.com/incoai/splash/main/docs/*`, Splash 1.8.0). `/tmp` is ephemeral — re-fetch from the same URL if gone; the `--sampling-default` line is in the server-options table.
+
+## Pending experiment (for the user, on ultravision)
+
+Answers open question #1 (does the server's penalty regime cause the loop?) with a binary test:
+
+1. **A/B, no restart:** re-run the loop-trigger question (the warm-up/concurrency question from session `ses_d91dd43b0ffeagfU8QVZq6CGb6`) twice against `ultravision:8000` via `curl` — once plain, once with `"presence_penalty": 1.0` in the body — compare verbatim repetition.
+1. **If it kills the loop:** bake `--sampling-default presence_penalty=1.0` into `com.incoai.splash.plist` and restart (launchctl bootout/bootstrap, see above); re-run the same question **through OpenCode** to confirm the agent path is clean.
+1. If it does *not* help, the cause is less likely pure sampling (or the 4-bit MoE itself) — fall back to open question #2 (harness-side).
+
 ## Open questions / next steps
 
-1. **What sampling does each server actually apply?** Ollama/llama.cpp and Splash may default temperature/penalties differently. Confirm by inspecting each server's defaults (and, if needed, a live `/v1/chat/completions` request's echoed parameters).
+1. **What sampling does each server actually apply?** **Splash: answered** (defaults = no penalties, temp 1.0 / top_p 0.95 / top_k 20 — see "Splash penalty mechanics"). Ollama/llama.cpp still unconfirmed. The question is now sharpened to: **does a server-side `presence_penalty` stop the verbatim loop on the 4-bit MoE?** — that is exactly the Pending experiment above.
 1. **Is the loop model-side or harness-side?** The "thinking loop" is an agent-behaviour symptom; a sampling config can influence it but is not the only cause. Decide whether the fix is a config change (e.g. set an explicit `temperature`/`presence_penalty`/`repetition_penalty` in `opencode.json`) or a harness/prompt change.
 1. **Default-model line** — resolved this session (see "Default-model line" above); no further action.
 1. **Do not resume the qwen-replacement work** (removing `qwen4:35b-a3b` refs, pointing at `qwen3.8:27b` / the Splash path) until the user says so — that was explicitly paused.
@@ -52,5 +75,7 @@
 - `opencode/opencode.json` — live provider/model config (the surface under investigation).
 - `docs/ollama.md` — Ollama tuning on dj7900 (`OLLAMA_*` env, KV cache, context).
 - `docs/splash-recipe.md`, `docs/splash-server-workflow.md`, `docs/splash-research-brief.md` — Splash serving docs (reasoning-effort / thinking knobs; server-options table).
+- `/tmp/opencode/splash-api.md`, `/tmp/opencode/splash-server.md` — full fetched Splash API/server docs (sampling section, `--sampling-default` flag, penalty semantics); re-fetch from `raw.githubusercontent.com/incoai/splash/main/docs/` if gone.
+- `~/.local/share/opencode/opencode.db` — session log DB; the verbatim loop is in session `ses_d91dd43b0ffeagfU8QVZq6CGb6` (seq 148–294, assistant turns on `ultravision/mlx-community/Qwen4-35B-A3B-4bit`).
 - `machine/ultravision/README.md`, `machine/ultravision/server-method-decision.md` — ultravision hardware + server-method decision.
 - Qwen model cards (Hugging Face): `Qwen/Qwen3.8-27B`, `Qwen/Qwen3-8B` — authoritative sampling recommendations.
