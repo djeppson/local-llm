@@ -153,7 +153,7 @@ After a (re)login as `jeppson` (group membership is active):
 - `ss -ltnp | grep 8081` — daemon WS surface listening on loopback only.
 - `pgrep -a -u infinity-agent` — exactly one `infinity daemon` + the spawned `ia-provider-openai`; `pgrep -a -u jeppson` — only the TUI client, **no rogue daemon** (a bare `infinity` run as `jeppson` with no reachable socket auto-spawns a daemon over `daemon.sock` — keep the unit running so that path never fires).
 - Agent commits carry `Darren Jeppson <7977144+djeppson@users.noreply.github.com>` (accepted consequence, Q4).
-- Full endpoint posture: this repo's README → **Testing/Verification** (Ollama `:11434`, Open WebUI `:8080`, SearXNG `:8411` unaffected by this deployment).
+- Full endpoint posture: [`docs/README.md`](./README.md) — Stack components table (Ollama `:11434`, Open WebUI `:8080`, SearXNG `:8411` unaffected by this deployment).
 
 **Verified on dj7900, 2026-12-11:** unit active; journal clean; socket `srwxrwx---`; `:8081` loopback-only; one daemon + one provider; no rogue daemon. TUI end-to-end: session thread `cc0a3997…` loaded as `jeppson` without sudo; `hello` → model reply — the provider → Ollama `qwen4:35b-a3b` path works. RAP config empty ("Neither local nor user RAP configs exist, using empty config"). Agent-commit identity (Q4) not yet proven by an agent-made commit.
 

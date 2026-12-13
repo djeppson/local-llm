@@ -1,4 +1,4 @@
-# dj7900 — primary LLM host
+# dj7900 — LLM host
 
 EndeavourOS (Arch-based) workstation and the host for the local LLM stack. Hostname: `endeavor-7900`.
 

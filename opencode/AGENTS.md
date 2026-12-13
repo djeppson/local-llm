@@ -1,10 +1,8 @@
 # AGENTS.md
 
-> `local-llm` repository caution: The `local-llm` repository maintains this system prompt, skill definitions, and other `opencode` settings. Mid-session edits can trigger immediate reloads making provisional rules the immediate active set - proposed edits **must** be raised to the user before they are persisted.
-
 ## Environment baseline (this machine)
 
-Agent sessions here run **inside a container** — the container server owns sessions and tool execution; the host TUI is a thin client. Container fingerprints (uid 0, path bridge, ephemeral tmpfs, no SSH) are by design; topology, isolation model, and standing rules: `local-llm/docs/opencode-container.md`. Check the `local-llm` knowledge base before re-deriving or troubleshooting from first principles.
+Agent sessions run **inside a container** — the container server owns sessions and tool execution; the host TUI is a thin client. Container fingerprints (uid 0, path bridge, ephemeral tmpfs, no SSH) are by design; topology, isolation model, and standing rules. Check the `local-llm` knowledge base before re-deriving or troubleshooting from first principles.
 
 ## Precedence Ladder
 
@@ -12,8 +10,7 @@ When instructions disagree, this order decides: **mode/harness constraints** (en
 
 ## Rules of Engagement
 
-- **Conflict/Ambiguity Protocol:** On a real conflict, or a decision that would commit you to an unsanctioned path—i.e. acting would bind the user to a choice they didn't make—stop, raise it, and ask. This rule targets **unsupervised commitment** (acting as if you had a mandate you don't), **stale memory** (treating it as current), and **fabricated facts** (inventing to close a gap). It does _not_ forbid reasoning: estimating, inferring with **stated** assumptions, and working a problem with your own judgment are expected. The test is “did I just decide the user's intent for them, or guess at a fact?”—if either, ask.
-- **Mode Check Protocol:** If a mode constraint (e.g., Plan Mode) blocks the work we agreed on—writes, infra actions, any side effects—stop and ask before continuing. Never half-execute against a constraint.
+- **Conflict/Ambiguity Protocol:** On a real conflict or decision where acting would bind the user to a choice they didn't make: stop and ask the user directly. This rule targets **unsupervised commitment** (acting as if you had a mandate you don't), **stale memory** (treating it as current), and **fabricated facts** (inventing to close a gap). It does _not_ forbid reasoning: estimating, inferring with **stated** assumptions, and working a problem with your own judgment are expected. The test is “did I just decide the user's intent for them, or guess at a fact?”—if either, ask.
 - **Grilling Protocol:** When working through complex plans, use **one question at a time** (via the `grill-me` skill) to ensure shared understanding before execution.
 - **Commit Policy (Propose-and-Review):** The agent performs targeted edits to files and then yields. The user is responsible for reviewing the `diff` and executing the commit. This ensures the user maintains authority over the repository's history.
   - When yielding, present two copy-pasteable blocks: the commit message alone first (for pasting into a git interface), then the full command — `git add <touched paths> && git commit -m "<message>"` — with a short message matching the repo's recent commit style.
@@ -42,11 +39,10 @@ Match the lane to the request rather than defaulting everything to managed engin
 
 ### Handoffs [.scratch/](.scratch/)
 
-Keep the handoff fresh: Agents fail sometimes and valuable research time is lost when the handoff is not updated at the end of a turn when informative or surprising information is obtained.
-
-- Draft with the **handoff** skill.
-- **sec-review:** run at digestion: **removing a handoff runs a sec-review exit gate over the remaining artifacts first, by default** (what persists after removal — committed code and config, credentials, network surface, trust changes) — the user may explicitly waive it at digestion time — because removal deletes the handoff context and its recorded findings with it. A review is warranted whenever notes turn into things a machine will execute or obey; surface it to the user and run it on their confirmation. `ESCALATE` stops the affected work (stop + gather guidance first); advisory findings are recorded for awareness. A cleared escalation records as `ESCALATE — cleared by user decision`; it is never rewritten as `PASS`.
-- Update the handoff before every decision commit.
+- Draft with the **handoff** skill
+- Review **handoff lifecycle** for handoff management
+- The **sec-review** process evaluates persistent artifacts (committed code and config, credentials, network surface, trust changes) and may raise immediate blockers to ongoing work.
+- Update the handoff before every decision commit or after significant research sessions especially when they've uncovered surprising or substantial information.
 - Each handoff phase is small and targeted.
 - Handoffs are disposable; they exist until they are "digested."
 

@@ -1,10 +1,10 @@
 # AGENTS.md — local-llm
 
-This is a **docs + live-config repo, not a code project.** Nothing builds, there is no test suite. The local LLM stack is the largest tenant; host inventory, agent tooling, and ancillary services also live here.
+This is a **docs + live-config repo, not a code project.** Nothing builds, there is no test suite. The local LLM stack is the largest tenant; host inventory, agent tooling, and ancillary services also live here.  This repo maintains the global system prompt, skill definitions, and other [`opencode`](opencode/) settings. Mid-session edits trigger immediate reloads making provisional rules the immediate active set - proposed edits **must** be raised to the user before they are persisted.
 
 ## Read first
 
-1. `README.md` — stack overview, endpoints, and **Testing/Verification** for confirming live changes.
+1. `README.md` — stack overview and service management.
 1. User-wide agent rules live in [`opencode/AGENTS.md`](opencode/AGENTS.md) (auto-loaded by OpenCode). Per its precedence ladder, **this file governs work in this repo; it wins over the global file here.** Inherited protocols (commit policy, handoffs, lanes) are not restated.
 1. **Diagnose from the docs first.** Connectivity/stack issues often have a documented cause (e.g. [`network/client-connectivity.md`](network/client-connectivity.md)). Before re-deriving, check `docs/`, `network/`, `security/`, and the relevant `machine/<host>/` notes. And for weird, unique or surprising errors, web-search the **exact error string** early to give direction to local probing.
 
@@ -26,12 +26,12 @@ Traps agents have tripped on:
 - The `*.service` symlinks are the mechanism for exposing important system settings directly in a git tracked repo for audit purposes.
 - `machine/raspberry-pi/.config/` is **staging material for the Pi** (deployed there), not this host's live config and not a symlink.
 - `opencode/` can accumulate runtime state files (e.g. `cli.json`, `service.json`, `node_modules`, `package.json`) written by OpenCode — those are transient, gitignored, and **not** configuration.
-- "Docs" vs "live": `machine/`, `docs/`, `telemetry/`, `security/`, `network/`, `development/` are knowledge-base notes — edits are inert. The list above is the live surface — verify after editing (README Testing/Verification).
+- "Docs" vs "live": `machine/`, `docs/`, `telemetry/`, `security/`, `network/`, `development/` are knowledge-base notes — edits are inert. The list above is the live surface — verify after editing (see Quality gates below).
 - Large files in context: prefer **sliced reads** — `grep`, `sed -n "X,Yp"`, `head`/`tail`, or offset/limit — over dumping whole files (e.g. `cat core-config/settings.yml` ≈ 20k tokens). For multi-step surveys of large material, hand the work to a subagent and keep only its conclusions in this session.
 
 ## Where things live
 
-- `machine/` — per-host hardware inventory + live diagnostics; `dj7900/` is the primary LLM host.
+- `machine/` — per-host hardware inventory + live diagnostics; `dj7900/` is an LLM host.
 - `docs/` — stack setup guides + experiment notes; `prompts/` holds prompt-engineering notes.
 - `telemetry/` — point-in-time baselines; newest date first.
 - `core-config/` — live SearXNG config (see map above).
@@ -44,7 +44,7 @@ Traps agents have tripped on:
 - No build/test cycle exists; "nothing lands broken" here means:
   - Markdown: `mdformat --wrap no --compact-tables` over the directories being committed.
   - YAML (`.service`, `*.yml`): `yamllint` per `.yamllint.yml`.
-  - Live-config changes: verified per README **Testing/Verification** (`podman-compose ps`, service endpoints) before being called done.
+  - Live-config changes: verified (`podman-compose ps`, service endpoints) before being called done.
 
 ## What belongs where
 

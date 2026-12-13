@@ -1,6 +1,6 @@
 # Ollama on dj7900
 
-How Ollama is set up on the primary LLM host. Verified live 2026-12-05; DRI/GPU facts re-verified 2026-12-07.
+How Ollama is set up on the LLM host. Verified live 2026-12-05; DRI/GPU facts re-verified 2026-12-07.
 
 ## TL;DR
 
@@ -53,6 +53,12 @@ curl -s http://localhost:11434/api/version
 References:
 
 - [Arch wiki — Ollama](https://wiki.archlinux.org/title/Ollama)
+
+### Troubleshooting
+
+1. **API unreachable** — `podman compose ps`: is the `ollama` container up? Real restart: `podman compose restart ollama`. (`systemctl --user restart local-llm` re-runs `podman compose up -d` — idempotent: unchanged running containers are left alone.)
+1. **API up but inference 100% CPU / slow** — GPU fallback or wrong GPU. Identity over indices; full triage in § Gotchas below. Quick check: `podman logs ollama 2>&1 | grep -iE 'discover|offload|vram' | tail -20` — expect `offloaded 42/42 layers to GPU` and `using device ROCm0 (AMD Radeon RX 7900 XTX) (0000:03:00.0)`; then `curl -s localhost:11434/api/ps | jq '.models[] | {name,size_vram}'` — `size_vram: 0` = CPU fallback (idle models unload after `OLLAMA_KEEP_ALIVE=30m`, so force a small generation first).
+1. **GPU absent after a kernel upgrade** — DRI renumbering is expected (`card0` may vanish; 2026-12-07 incident). The whole-directory `/dev/dri` bind is numbering-agnostic by design — never pin `cardN`/`renderD128` in config. If the GPU does not come back after a reboot: host-side `ls -l /dev/dri /dev/kfd` (the container's GPU access rides on the world bits `666` of `/dev/kfd` + `renderD*`), then `journalctl -k -b0 | grep -iE 'amdgpu|simpledrm'`. Never retry `amdgpu runpm=0`/`dpm=0` — it froze the system at boot.
 
 ## Gotchas
 

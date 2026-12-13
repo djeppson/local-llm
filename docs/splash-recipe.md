@@ -185,7 +185,6 @@ All from the research container's perspective against `http://<ultravision-ip>:8
 1. **`--idle-release` defaults to `10m` and applies to hub-served models** (server.md server options) — after 10 idle minutes the engine unwires memory and frees weights + prefix cache, writing the SSD cache first. The earlier claim that it is "a no-op without `--model-dir`" has no basis in the fetched docs; treat the default as active. `off` keeps everything resident.
 1. **Unsloth MLX 4-bit checkpoint is text-only** (models.md: "Unsloth's MLX 4-bit checkpoint serves text only because those uploads omit the vision tower"). Use **mlx-community**'s 4-bit for vision.
 1. **Split GGUF files:** Unsloth publishes this model as 23.66 GB shards; Splash handles split GGUF natively (`upstream.root_targets`) — no manual merging needed, but disk space for the full shard set must exist.
-1. **note.com benchmark discrepancy — RESOLVED as misattribution:** the "172.1 tok/s" figure comes from **oMLX** (jundot/omlx release notes: "Qwen4-35B-A3B, 2 requests at 64K | M3 Ultra | 144.5 → 172.1 tok/s (+19%)"), not Splash. The note.com article at the briefed URL (ai_driven/n/nca9a2e866982) is a **2026-09-22** piece about Splash **1.0** (Qwen3.8-27B/Qwen3.6-35B-A3B era), not a 2026-12-10 benchmark. The brief's data point does not describe Splash 1.8.0 on an M5-class machine; discard it.
 1. **`--max-memory` above the automatic recommendation is capped** at "the GPU's recommended working set less a margin" (server.md server options). The recommended working set for a 96 GB M5 Ultra is not documented (**unverified**); setting `--max-memory 60G` is a conservative explicit choice inside any plausible cap.
 
 ## Q7 — Trust, network, egress
@@ -199,7 +198,6 @@ All from the research container's perspective against `http://<ultravision-ip>:8
 
 ## Open questions & risks
 
-1. ~~**note.com 2026-12-10 benchmark (172 tok/s "m1 max", 66.7–82.8 tok/s @50K)**~~ — **resolved 2026-12-12: misattribution.** 172.1 tok/s is oMLX's figure (jundot/omlx release notes, M3 Ultra, 2 requests at 64K); the note.com URL hosts a 2026-09-22 article about Splash 1.0. Neither describes Splash 1.8.0 on ultravision. Discarded.
 1. **Automatic memory budget at 96 GB is documented as unmeasured** ("larger Macs were not measured", server.md). The explicit `--max-memory 60G` is the mitigation; validate empirically on first boot.
 1. **Disk free on ultravision unknown** — `--max-cache-disk 256G` assumes ≥256 GB free beyond weights + model cache. Verify before setting.
 1. **nvfp4 KV for Qwen4** — README lists it as a Qwen4 KV option; quality impact unvalidated for this model. Start with INT8.

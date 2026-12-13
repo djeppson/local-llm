@@ -160,6 +160,4 @@ The memory caps are limits, not reservations — actual usage depends on KV cach
 
 - **Setup and workflow:** [`docs/splash-server-workflow.md`](../../docs/splash-server-workflow.md) — running and promoting servers
 - **Ollama (dj7900):** [`docs/ollama.md`](../../docs/ollama.md) — Ollama setup on Arch Linux (different platform, ROCm backend, podman compose)
-- **Benchmark results:** [`machine/ultravision/benchmarks.md`](benchmarks.md) — A/B test data and analysis
-- **Server-method decision research:** [`machine/ultravision/server-method-decision.md`](server-method-decision.md) — research queue (oMLX brief, multi-stream performance, decision framing)
 - **Splash research:** [`docs/splash-recipe.md`](../../docs/splash-recipe.md) and [`docs/splash-research-brief.md`](../../docs/splash-research-brief.md)

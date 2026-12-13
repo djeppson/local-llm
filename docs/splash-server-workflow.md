@@ -242,4 +242,4 @@ If it's not running, check the logs for errors.
 
 - [`splash-recipe.md`](splash-recipe.md) — detailed research on Splash flags, memory plans, and verification steps
 - [`splash-research-brief.md`](splash-research-brief.md) — research brief for the Qwen4 serving recipe
-- [`machine/ultravision/README.md`](../machine/ultravision/README.md) — hardware specs, live stack, and benchmark results
+- [`machine/ultravision/README.md`](../machine/ultravision/README.md) — hardware specs and live stack

@@ -57,7 +57,7 @@ Key insight: ComfyUI API is workflow-based (POST JSON workflow), while Open WebU
 ## Hardware Reference
 
 - **Current (dj7900):** AMD Radeon RX 7900 XTX 24GB, ROCm
-- **Future (llm-server):** Apple M5 Ultra 96GB, Metal — no machine directory yet
+- **Future (ultravision):** Apple M5 Ultra 96GB, Metal
 
 ## Files to Touch (tentative)
 

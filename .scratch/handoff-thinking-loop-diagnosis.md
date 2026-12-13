@@ -77,5 +77,5 @@ Answers open question #1 (does the server's penalty regime cause the loop?) with
 - `docs/splash-recipe.md`, `docs/splash-server-workflow.md`, `docs/splash-research-brief.md` — Splash serving docs (reasoning-effort / thinking knobs; server-options table).
 - `/tmp/opencode/splash-api.md`, `/tmp/opencode/splash-server.md` — full fetched Splash API/server docs (sampling section, `--sampling-default` flag, penalty semantics); re-fetch from `raw.githubusercontent.com/incoai/splash/main/docs/` if gone.
 - `~/.local/share/opencode/opencode.db` — session log DB; the verbatim loop is in session `ses_d91dd43b0ffeagfU8QVZq6CGb6` (seq 148–294, assistant turns on `ultravision/mlx-community/Qwen4-35B-A3B-4bit`).
-- `machine/ultravision/README.md`, `machine/ultravision/server-method-decision.md` — ultravision hardware + server-method decision.
+- `machine/ultravision/README.md` — ultravision hardware + server-method decision.
 - Qwen model cards (Hugging Face): `Qwen/Qwen3.8-27B`, `Qwen/Qwen3-8B` — authoritative sampling recommendations.
