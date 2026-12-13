@@ -19,6 +19,7 @@ Output:
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
@@ -105,19 +106,48 @@ def get_provider_base_url(provider_name):
     config_path = Path(__file__).parent.parent / "opencode" / "opencode.json"
     if not config_path.exists():
         return None
-
+    
     with open(config_path) as f:
         config = json.load(f)
-
+    
     providers = config.get("providers", {})
     if provider_name not in providers:
         return None
-
+    
     provider_config = providers[provider_name]
     settings = provider_config.get("settings", {})
     base_url = settings.get("baseURL", "")
-
+    
     return base_url if base_url else None
+
+
+def warmup_model(base_url, model, api_key_env="OPENAI_API_KEY"):
+    """Send a simple request to warm up the model and avoid measuring cold-start."""
+    import urllib.request
+    
+    headers = {"Content-Type": "application/json"}
+    key = os.environ.get(api_key_env)
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
+    
+    body = {
+        "model": model,
+        "messages": [{"role": "user", "content": "hello"}],
+        "max_completion_tokens": 1,
+    }
+    
+    req = urllib.request.Request(
+        base_url.rstrip("/") + "/chat/completions",
+        data=json.dumps(body).encode(),
+        headers=headers,
+    )
+    
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            resp.read()  # consume response
+        return True
+    except Exception:
+        return False
 
 
 def main():
@@ -182,6 +212,12 @@ def main():
     print(f"Starting benchmark: {provider}/{model}")
     print(f"  Treatment: {treatment}")
     print(f"  Context: {args.context} tokens, Output: {args.output} tokens, Concurrency: {concurrency}")
+    print()
+    
+    # Warm up the model to avoid measuring cold-start
+    print("Warming up model...", flush=True)
+    if not warmup_model(base_url, model, args.api_key_env):
+        print("Warning: warm-up request failed, continuing anyway", file=sys.stderr)
     print()
 
     start_time = time.time()
