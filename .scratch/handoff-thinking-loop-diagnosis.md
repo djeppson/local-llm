@@ -1,6 +1,6 @@
 # Handoff — "thinking loop" agent behaviour: diagnosis
 
-**Goal:** Diagnose why the agent gets stuck in a meta-reasoning loop (re-deliberating without committing to an action, burning the output-token limit) and whether it is caused by serving/sampling settings. **State:** investigation only — no edits made; the qwen-replacement work is paused at the user's direction. Next: confirm the actual sampling parameters the servers apply, compare to Qwen's recommendations, and decide whether a config change (or a prompt/harness change) is the fix.
+**Goal:** Diagnose why the agent gets stuck in a meta-reasoning loop (re-deliberating without committing to an action, burning the output-token limit) and whether it is caused by serving/sampling settings. **State:** diagnosis in progress; one config edit landed (default model line, see below). The qwen-replacement work is paused at the user's direction. Next: confirm the actual sampling parameters the servers apply, compare to Qwen's recommendations, and decide whether a config change (or a prompt/harness change) is the fix.
 
 ## The symptom (what the user observed)
 
@@ -17,9 +17,10 @@
 - What *is* set per model: `max_completion_tokens: 16384`, `reasoningEffort` (`medium` for `ollama-dj7900/qwen3.8:27b`, `low` for the ultravision providers), and `num_ctx: 96000` (Ollama providers only; the Splash block has no `num_ctx`).
 - Three providers: `ollama-dj7900` (baseURL `http://127.0.0.1:11434/v1`), `ollama-ultravision` (`http://ultravision:11434/v1`), `ultravision`/Splash (`http://ultravision:8000/v1`, `env: SPLASH_API_KEY`).
 
-### Config bug worth flagging
+### Default-model line (fixed this session)
 
-- `opencode.json` line 4 sets the default model to `"model": "ollama-dj7900/qwen4:35b-a3b"`, but **`qwen4:35b-a3b` is not configured under the `ollama-dj7900` provider** (that provider only defines `qwen3.8:27b`, `deepseek-r1:8b`, `granite4.1:3b`, `gemma4:26b`). The default model id therefore does not resolve to a configured model entry. This should be confirmed with the user before any change — it is a pre-existing inconsistency, not something introduced this session.
+- The default model line previously pointed at `ollama-dj7900/qwen4:35b-a3b`, but **`qwen4:35b-a3b` is not configured under the `ollama-dj7900` provider** (that provider only defines `qwen3.8:27b`, `deepseek-r1:8b`, `granite4.1:3b`, `gemma4:26b`), so the id did not resolve.
+- **Fix applied (2026-12-13):** line 4 now reads `"model": "ultravision/mlx-community/Qwen4-35B-A3B-4bit"`, i.e. the default now targets the **Splash** provider. `mlx-community/Qwen4-35B-A3B-4bit` is the only model configured under `ultravision`, so the id resolves. The user chose Splash over Ollama for the default.
 
 ## Live server state (verified 2026-12-13)
 
@@ -37,7 +38,7 @@
 
 1. **What sampling does each server actually apply?** Ollama/llama.cpp and Splash may default temperature/penalties differently. Confirm by inspecting each server's defaults (and, if needed, a live `/v1/chat/completions` request's echoed parameters).
 2. **Is the loop model-side or harness-side?** The "thinking loop" is an agent-behaviour symptom; a sampling config can influence it but is not the only cause. Decide whether the fix is a config change (e.g. set an explicit `temperature`/`presence_penalty`/`repetition_penalty` in `opencode.json`) or a harness/prompt change.
-3. **Resolve the default-model inconsistency** (line 4 points at an unconfigured `ollama-dj7900/qwen4:35b-a3b`) — confirm intent with the user before editing.
+3. **Default-model line** — resolved this session (see "Default-model line" above); no further action.
 4. **Do not resume the qwen-replacement work** (removing `qwen4:35b-a3b` refs, pointing at `qwen3.8:27b` / the Splash path) until the user says so — that was explicitly paused.
 
 ## Suggested skills
