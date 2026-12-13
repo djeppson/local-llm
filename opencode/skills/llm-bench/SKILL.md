@@ -1,6 +1,9 @@
-# LLM Benchmark Skill
+---
+name: llm-bench
+description: Benchmark LLM inference performance across providers and models. Use when testing model throughput, latency, or comparing hardware performance.
+---
 
-## Overview
+# LLM Benchmark
 
 Benchmark LLM inference performance across different providers and models. Measures both raw infrastructure throughput and end-to-end agent task completion time.
 

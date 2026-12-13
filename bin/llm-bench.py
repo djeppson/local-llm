@@ -182,10 +182,14 @@ def main():
 
     # Generate output file name
     # Format: <provider>-<model>-<treatment>.json
-    output_file = TELEMETRY_DIR / f"{provider}-{model}-{treatment}.json"
+    # Model IDs may contain "/" (HF-style names like mlx-community/Qwen4-...);
+    # flatten to "-" so the result stays a single file under telemetry().
+    safe_model = model.replace("/", "-")
+    output_file = TELEMETRY_DIR / f"{provider}-{safe_model}-{treatment}.json"
 
     # Ensure telemetry directory exists
     TELEMETRY_DIR.mkdir(parents=True, exist_ok=True)
+    output_file.parent.mkdir(parents=True, exist_ok=True)
 
     # Build bench.py command
     # We always use --json to write results, but we also want to see the output
