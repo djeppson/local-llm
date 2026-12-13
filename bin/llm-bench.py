@@ -19,7 +19,6 @@ Output:
 
 import argparse
 import json
-import os
 import subprocess
 import sys
 import time
@@ -87,17 +86,17 @@ def get_configured_provider():
     config_path = Path(__file__).parent.parent / "opencode" / "opencode.json"
     if not config_path.exists():
         return None, None
-    
+
     with open(config_path) as f:
         config = json.load(f)
-    
+
     # Get default model if specified
     default_model = config.get("model", "")
     if "/" in default_model:
         provider, model = default_model.split("/", 1)
     else:
         provider, model = None, None
-    
+
     return provider, model
 
 
@@ -106,18 +105,18 @@ def get_provider_base_url(provider_name):
     config_path = Path(__file__).parent.parent / "opencode" / "opencode.json"
     if not config_path.exists():
         return None
-    
+
     with open(config_path) as f:
         config = json.load(f)
-    
+
     providers = config.get("providers", {})
     if provider_name not in providers:
         return None
-    
+
     provider_config = providers[provider_name]
     settings = provider_config.get("settings", {})
     base_url = settings.get("baseURL", "")
-    
+
     return base_url if base_url else None
 
 
@@ -190,6 +189,7 @@ def main():
         [sys.executable, str(bench_script)] + bench_args,
         capture_output=True,
         text=True,
+        check=False,
     )
     elapsed = time.time() - start_time
 
@@ -217,7 +217,7 @@ def main():
     if output_file.exists():
         with open(output_file) as f:
             data = json.load(f)
-        
+
         # Handle structure with "results" key (array of scenario results)
         if "results" in data:
             results = data["results"]
@@ -232,7 +232,7 @@ def main():
                         print(f"  per-stream: {means:.1f} tok/s")
                         if "sum_tps" in aggregate:
                             print(f"  aggregate: {aggregate['sum_tps']:.1f} tok/s")
-        
+
         # Extract aggregate metrics
         if "aggregate" in data:
             agg = data["aggregate"]
