@@ -12,8 +12,10 @@ The OpenCode agent itself runs in the compose stack: container `opencode-agent` 
 
   ```zsh
   opencode() { command opencode --server http://127.0.0.1:4096 "$@"; }
-  export OPENCODE_PASSWORD="$(cut -d= -f2- ~/projects/local-llm/opencode/.env)"
+  export OPENCODE_PASSWORD="$(grep '^OPENCODE_PASSWORD=' ~/projects/local-llm/opencode/.env | cut -d= -f2-)"
   ```
+
+  Extraction is by key, not whole-file: a bare `cut -d= -f2-` emits every line's value field, so the first second variable in `.env` silently corrupts the export. This bit us 2026-12-12 when a `SPLASH_API_KEY` line landed and the host TUI started failing `rejected the password` (single-line password verified HTTP 200 on `/api/pair`, two-line value 401 — same day).
 
   Whether the client needs the password env at all (vs. the server accepting loopback unauthenticated) is untested — the proven-working path includes it.
 
