@@ -51,6 +51,8 @@ ollama --version
 
 **Bind:** LAN bind `0.0.0.0:11434` (unauthenticated endpoint on LAN, user accepted 2026-12-12).
 
+**Concurrency:** `OLLAMA_NUM_PARALLEL=4` (set via launchd plist, see below). This gives a 4-way batch, matching the Splash side (`--max-concurrent-requests 4`). Ollama scales the context/memory allocation by the number of parallel requests, so a 4-way batch with `num_ctx: 96000` means ~4× the KV allocation.
+
 ### Setting up the launchd service
 
 Create the plist file:
@@ -73,17 +75,14 @@ nano ~/Library/LaunchAgents/com.ollama.server.plist
     <array>
         <string>/opt/homebrew/bin/ollama</string>
         <string>serve</string>
-        <string>--host</string>
-        <string>0.0.0.0</string>
-        <string>--port</string>
-        <string>11434</string>
     </array>
+
     <key>EnvironmentVariables</key>
     <dict>
         <key>OLLAMA_HOST</key>
-        <string>0.0.0.0</string>
-        <key>OLLAMA_PORT</key>
-        <string>11434</string>
+        <string>0.0.0.0:11434</string>
+        <key>OLLAMA_NUM_PARALLEL</key>
+        <string>4</string>
     </dict>
     <key>RunAtLoad</key>
     <true/>
