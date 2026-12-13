@@ -1,0 +1,54 @@
+# Handoff — "thinking loop" agent behaviour: diagnosis
+
+**Goal:** Diagnose why the agent gets stuck in a meta-reasoning loop (re-deliberating without committing to an action, burning the output-token limit) and whether it is caused by serving/sampling settings. **State:** investigation only — no edits made; the qwen-replacement work is paused at the user's direction. Next: confirm the actual sampling parameters the servers apply, compare to Qwen's recommendations, and decide whether a config change (or a prompt/harness change) is the fix.
+
+## The symptom (what the user observed)
+
+- The agent produces a large amount of internal deliberation without landing on a concrete next step, repeating the same decision points, and hitting the output-token limit ("stop reason: length").
+- The user's hypothesis: this may be caused by **model/serving settings** — specifically temperature and a "reasoning/thinking penalty" (presence/repetition penalty).
+- Key data point from the user: this was **not** noticed when running `qwen4:35b-a3b` on **dj7900 via Ollama**. So the user suspects a **Splash-specific** (serving-method) setting, rather than the model itself.
+- Note: the user's framing treats "Ollama vs Splash" as the variable, not the host. Capture this distinction — it matters for the hypothesis.
+
+## Current config state (what is actually set)
+
+`opencode/opencode.json` (live global config, hot-reloads into every session):
+
+- **No explicit sampling parameters anywhere.** There is no `temperature`, `top_p`, `top_k`, `min_p`, `presence_penalty`, or `repetition_penalty` set in the provider or model blocks. Sampling is left entirely to the **server-side defaults** (Ollama/llama.cpp on dj7900; Splash on ultravision).
+- What *is* set per model: `max_completion_tokens: 16384`, `reasoningEffort` (`medium` for `ollama-dj7900/qwen3.8:27b`, `low` for the ultravision providers), and `num_ctx: 96000` (Ollama providers only; the Splash block has no `num_ctx`).
+- Three providers: `ollama-dj7900` (baseURL `http://127.0.0.1:11434/v1`), `ollama-ultravision` (`http://ultravision:11434/v1`), `ultravision`/Splash (`http://ultravision:8000/v1`, `env: SPLASH_API_KEY`).
+
+### Config bug worth flagging
+
+- `opencode.json` line 4 sets the default model to `"model": "ollama-dj7900/qwen4:35b-a3b"`, but **`qwen4:35b-a3b` is not configured under the `ollama-dj7900` provider** (that provider only defines `qwen3.8:27b`, `deepseek-r1:8b`, `granite4.1:3b`, `gemma4:26b`). The default model id therefore does not resolve to a configured model entry. This should be confirmed with the user before any change — it is a pre-existing inconsistency, not something introduced this session.
+
+## Live server state (verified 2026-12-13)
+
+- **dj7900 Ollama** (`127.0.0.1:11434`, v0.40.22-rc0): currently serving `qwen3.8:27b` (Q4_K_M, 96K ctx, ~17.5 GB). No `qwen4:35b-a3b` present.
+- **ultravision Splash** (`:8000`): `/health` returns ok; `/v1/models` requires the API key (cannot list anonymously).
+
+## What Qwen recommends (official, from the model cards)
+
+- **Qwen3.8-27B** — thinking mode: `temperature=1.0`, `top_p=0.95`, `top_k=20`, `min_p=0.0`, `presence_penalty=0.0`, `repetition_penalty=1.0`. Instruct/non-thinking: `temperature=0.7`, `top_p=0.80`, `top_k=20`, `min_p=0.0`, `presence_penalty=1.5`, `repetition_penalty=1.0`.
+- Qwen3.8 supports `reasoning_effort` (`xhigh` default, `medium`, `low`) and enables `preserve_thinking` by default.
+- **Explicit Qwen warning:** "DO NOT use greedy decoding, as it can lead to performance degradation and **endless repetitions**." And: `presence_penalty` can be raised 0–2 to reduce endless repetitions (but too high causes language mixing).
+- Implication for the diagnosis: a server defaulting to **greedy / low-temperature / no repetition penalty** is exactly the regime Qwen warns produces loops. Whether Ollama and Splash default differently is the open question.
+
+## Open questions / next steps
+
+1. **What sampling does each server actually apply?** Ollama/llama.cpp and Splash may default temperature/penalties differently. Confirm by inspecting each server's defaults (and, if needed, a live `/v1/chat/completions` request's echoed parameters).
+2. **Is the loop model-side or harness-side?** The "thinking loop" is an agent-behaviour symptom; a sampling config can influence it but is not the only cause. Decide whether the fix is a config change (e.g. set an explicit `temperature`/`presence_penalty`/`repetition_penalty` in `opencode.json`) or a harness/prompt change.
+3. **Resolve the default-model inconsistency** (line 4 points at an unconfigured `ollama-dj7900/qwen4:35b-a3b`) — confirm intent with the user before editing.
+4. **Do not resume the qwen-replacement work** (removing `qwen4:35b-a3b` refs, pointing at `qwen3.8:27b` / the Splash path) until the user says so — that was explicitly paused.
+
+## Suggested skills
+
+- **grill-me** — the user wants the diagnosis pressure-tested before any change; use one-question-at-a-time to pin down whether the cause is sampling, harness, or both.
+- **handoff** (this skill) — update this doc as the diagnosis progresses; keep it the same size, compress completed phases.
+
+## Pointers (do not duplicate; read by path)
+
+- `opencode/opencode.json` — live provider/model config (the surface under investigation).
+- `docs/ollama.md` — Ollama tuning on dj7900 (`OLLAMA_*` env, KV cache, context).
+- `docs/splash-recipe.md`, `docs/splash-server-workflow.md`, `docs/splash-research-brief.md` — Splash serving docs (reasoning-effort / thinking knobs; server-options table).
+- `machine/ultravision/README.md`, `machine/ultravision/server-method-decision.md` — ultravision hardware + server-method decision.
+- Qwen model cards (Hugging Face): `Qwen/Qwen3.8-27B`, `Qwen/Qwen3-8B` — authoritative sampling recommendations.
