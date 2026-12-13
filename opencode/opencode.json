@@ -132,31 +132,6 @@
               "type": "summary"
             }
           }
-        },
-        "qwen4:35b-a3b": {
-          "name": "qwen4:35b-a3b (dj)",
-          "limit": {
-            "context": 96000
-          },
-          "settings": {
-            "max_completion_tokens": 16384,
-            "reasoningEffort": "low",
-            "body": {
-              "options": {
-                "num_ctx": 96000
-              }
-            }
-          },
-          "capabilities": {
-            "reasoning": {
-              "supported": true,
-              "effort": [
-                "low",
-                "high",
-                "xhigh"
-              ]
-            }
-          }
         }
       },
       "name": "Ollama (dj7900)",
