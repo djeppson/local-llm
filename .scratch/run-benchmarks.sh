@@ -22,15 +22,13 @@ run() {
 }
 
 # ---- Comparison 1: Qwen3.8 27B — ollama-dj7900 vs ollama-ultravision ----
-run ollama-dj7900     "qwen3.8:27b" no-cache
-run ollama-dj7900     "qwen3.8:27b" cache
 run ollama-ultravision "qwen3.8:27b" no-cache
 run ollama-ultravision "qwen3.8:27b" cache
 
 # ---- Comparison 2: Qwen4 35B-A3B — ultravision Splash vs Ollama ----
-run ultravision          "mlx-community/Qwen4-35B-A3B-4bit" no-cache
-run ultravision          "mlx-community/Qwen4-35B-A3B-4bit" cache
-run ollama-ultravision   "qwen4:35b-a3b" no-cache
-run ollama-ultravision   "qwen4:35b-a3b" cache
+run ultravision "mlx-community/Qwen4-35B-A3B-4bit" no-cache
+run ultravision "mlx-community/Qwen4-35B-A3B-4bit" cache
+run ollama-ultravision "qwen4:35b-a3b" no-cache
+run ollama-ultravision "qwen4:35b-a3b" cache
 
 echo "ALL BENCHMARKS COMPLETE"
