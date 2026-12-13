@@ -7,6 +7,7 @@
 - The agent produces a large amount of internal deliberation without landing on a concrete next step, repeating the same decision points, and hitting the output-token limit ("stop reason: length").
 - The user's hypothesis: this may be caused by **model/serving settings** — specifically temperature and a "reasoning/thinking penalty" (presence/repetition penalty).
 - Key data point from the user: this was **not** noticed when running `qwen4:35b-a3b` on **dj7900 via Ollama**. So the user suspects a **Splash-specific** (serving-method) setting, rather than the model itself.
+- **Repetition-loop incident (2026-12-13, verified from the session log):** on **`ultravision/mlx-community/Qwen4-35B-A3B-4bit` (Splash, variant `low`)**, answering the warm-up/concurrency question (session `ses_d91dd43b0ffeagfU8QVZq6CGb6`), the agent looped **13 consecutive turns (~84 s)**: the identical 309-char answer prefix was regenerated **verbatim 11×**, and every turn ended in a re-`read` of the same file region with a *shrinking* window (offset 163, limit 100→45→30→12→10→8→6→5) instead of a complete answer. It broke when a tool call failed with `stop reason: length` (output-token limit mid-arguments), then compaction fired; two further turns ran **still on Splash Qwen4**, until the user switched to `ollama-dj7900/qwen3.8:27b`, after which the session ran cleanly. Second independent confirmation the failure is **Splash-specific** (same model, Ollama: clean). Matches Qwen's "endless repetitions" warning — and pairs with the earlier finding that the OpenCode request body carries **no penalties at all** (no `presence_penalty`/`repetition_penalty`), only `temperature`/`top_p`/`reasoning_effort`.
 - Note: the user's framing treats "Ollama vs Splash" as the variable, not the host. Capture this distinction — it matters for the hypothesis.
 
 ## Current config state (what is actually set)
@@ -37,9 +38,9 @@
 ## Open questions / next steps
 
 1. **What sampling does each server actually apply?** Ollama/llama.cpp and Splash may default temperature/penalties differently. Confirm by inspecting each server's defaults (and, if needed, a live `/v1/chat/completions` request's echoed parameters).
-2. **Is the loop model-side or harness-side?** The "thinking loop" is an agent-behaviour symptom; a sampling config can influence it but is not the only cause. Decide whether the fix is a config change (e.g. set an explicit `temperature`/`presence_penalty`/`repetition_penalty` in `opencode.json`) or a harness/prompt change.
-3. **Default-model line** — resolved this session (see "Default-model line" above); no further action.
-4. **Do not resume the qwen-replacement work** (removing `qwen4:35b-a3b` refs, pointing at `qwen3.8:27b` / the Splash path) until the user says so — that was explicitly paused.
+1. **Is the loop model-side or harness-side?** The "thinking loop" is an agent-behaviour symptom; a sampling config can influence it but is not the only cause. Decide whether the fix is a config change (e.g. set an explicit `temperature`/`presence_penalty`/`repetition_penalty` in `opencode.json`) or a harness/prompt change.
+1. **Default-model line** — resolved this session (see "Default-model line" above); no further action.
+1. **Do not resume the qwen-replacement work** (removing `qwen4:35b-a3b` refs, pointing at `qwen3.8:27b` / the Splash path) until the user says so — that was explicitly paused.
 
 ## Suggested skills
 
