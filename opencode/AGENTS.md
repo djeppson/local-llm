@@ -65,6 +65,7 @@ Match the lane to the request rather than defaulting everything to managed engin
 
 - **Dependency Injection:** Inject collaborators (SDK clients, env vars) at construction. Domain code must never reach out to `std::env` or construct clients per call.
 - **Code is the Documentation:** Complex logic, security-sensitive code, or race conditions must have doc-comments at the decision site.
+- **Docstrings answer the reader's questions, not the author's:** each tier answers one question — module orients, type contracts, function specifies, test names assert. A fact lives in one tier; others point, never restate. External constraints (backend behavior, gateway rejections) earn a line; paraphrase of the body never does. Settled design argument belongs in commit messages and handoffs, not the reference surface.
 
 ### Skills and tool permissions
 
