@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# docs gate — mdformat over the live skill config.
+#
+# Any checker output counts as failure, not just a nonzero exit:
+# mdformat-frontmatter 2.2.0 warns on malformed frontmatter yet exits 0,
+# so exit code alone lets the invalid-YAML class slip through.
+#
+# Root is pinned via rev-parse rather than trusted from the caller's cwd.
+set -u
+
+root="$(git rev-parse --show-toplevel)" || {
+    printf 'pre-commit: cannot resolve repo root\n' >&2
+    exit 1
+}
+cd "$root" || exit 1
+
+status=0
+for f in opencode/skills/*/SKILL.md; do
+    [ -e "$f" ] || continue
+    out="$(mdformat --check --wrap no --compact-tables "$f" 2>&1)"
+    rc=$?
+    if [ $rc -ne 0 ] || [ -n "$out" ]; then
+        printf 'FAIL %s\n%s\n' "$f" "$out" >&2
+        status=1
+    fi
+done
+
+if [ $status -ne 0 ]; then
+    printf '\ndocs gate failed: fix the above and re-run.\n' >&2
+fi
+exit "$status"

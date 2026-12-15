@@ -14,7 +14,7 @@ These services provide a complete self-hosted local AI productivity solution
 
 ## Directory map
 
-- [`machine/`](./machine/) — per-host hardware information 
+- [`machine/`](./machine/) — per-host hardware information
   - [`ultravision`](./machine/ultravision/): LLM inferencing server (Mac Studio, M5 Ultra 96GB)
   - [`dj7900`](./machine/dj7900/): linux workstation running LLM/AI stack (GPU: AMD 7900 XTX 24GB)
   - [`jeppair`](./machine/jeppair/): laptop/remote terminal (Macbook Air)
@@ -28,11 +28,21 @@ These services provide a complete self-hosted local AI productivity solution
 
 ## Service Management
 
-Two systemd units own the stack — one hosts the applications, the other is a TLS front door. 
+Two systemd units own the stack — one hosts the applications, the other is a TLS front door.
 
 - User Service: `local-llm` (podman compose stack) — hosts the applications
 - System Service: [`nginx-local/README.md`](./nginx-local/README.md) — Not internet-reachable; remote access via WireGuard — see § Trust boundary
 - TLS cert renewal: [`nginx-local/README.md`](./nginx-local/README.md) § TLS Certificate Renewal.
+
+## Commit gates
+
+Skill markdown is gated by mdformat: the pre-commit hook in `.githooks/` fails on any flag **or warning**, since mdformat can exit 0 while printing an invalid-YAML warning.
+
+The hook script is tracked, but activation is per-clone local config — run once per clone:
+
+```
+git config core.hooksPath .githooks
+```
 
 ## Resources
 

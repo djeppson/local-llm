@@ -27,6 +27,8 @@ Skills follow the **Agent Skills open standard** (spec: agentskills.io; GitHub o
    - Anything missing or unclear?
    - Should any section be more/less detailed?
 
+1. **Pass the formatting gate** - run `mdformat --check --wrap no --compact-tables` over the skill directory. Any flag or warning is a failure: fix and re-run until the gate runs clean.
+
 ## Skill Structure (per the standard)
 
 ```
