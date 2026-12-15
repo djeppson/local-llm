@@ -66,8 +66,9 @@ Match the lane to the request rather than defaulting everything to managed engin
 - **Dependency Injection:** Inject collaborators (SDK clients, env vars) at construction. Domain code must never reach out to `std::env` or construct clients per call.
 - **Code is the Documentation:** Complex logic, security-sensitive code, or race conditions must have doc-comments at the decision site.
 
-### Shell permissions
+### Skills and tool permissions
 
+- Load skill definitions directly from the harness do not read the files directly from the file system.
 - The live allow/deny inventory is `~/.config/opencode/opencode.json` — the single source of truth. Never copy it into instructions, skills, or notes; point at it.
 - Before adding, removing, or reshaping any `shell` permission rule, load the `shell-allow-audit` skill (matching semantics, safety rubric, hole-shape catalog). Never add a mid-wildcard allow shaped `X * Y *`: a mutating command whose arguments complete the literal suffix will match it.
 - Prefer already-allowed command forms over widening the allowlist; a repeated ask prompt is the signal to audit, not to broaden.
