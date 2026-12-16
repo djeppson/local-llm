@@ -1,6 +1,6 @@
 # AGENTS.md — local-llm
 
-This is a **docs + live-config repo, not a code project.** Nothing builds, there is no test suite. The local LLM stack is the largest tenant; host inventory, agent tooling, and ancillary services also live here.  This repo maintains the global system prompt, skill definitions, and other [`opencode`](opencode/) settings. Mid-session edits trigger immediate reloads making provisional rules the immediate active set - proposed edits **must** be raised to the user before they are persisted.
+This is a **docs + live-config repo, not a code project.** Nothing builds, there is no test suite. The local LLM stack is the largest tenant; host inventory, agent tooling, and ancillary services also live here. This repo maintains the global system prompt, skill definitions, and other [`opencode`](opencode/) settings. Mid-session edits trigger immediate reloads making provisional rules the immediate active set - proposed edits **must** be raised to the user before they are persisted.
 
 ## Read first
 
@@ -19,7 +19,7 @@ Some files in this repo **are** the running system (or the machine-wide agent co
 - `agent-image/` + compose `opencode` service → **the agent itself runs in a container** (cutover 2026-12-06): server in-container, loopback `:4096`; host TUI is a thin client (`--server`). Architecture, decisions, and the standing rule (agent never touches the container runtime; human applies/verifies): [`docs/opencode-container.md`](docs/opencode-container.md).
 - `core-config/` → actually bind-mounted as `/etc/searxng/` in the live `searxng-core` container. Editing it: **live SearXNG config, not reference material**.
 - `nginx-local/` → actually the TLS-terminating nginx (`:443` → `:8080`) the `nginx-local.service` unit runs: `conf.d/` + `certs/` are bind-mounted read-only into the live container, `podman-compose.yml` is the file that unit invokes, TLS renewal is **manual** (fetch bundle → copy files into `certs/` → restart — the former `bin/renew-tls.sh` was retired 2026-11-30). Editing it: **live proxy config and live-served key material — `certs/` and `.env` are gitignored and must never be committed**; changes take effect on `sudo systemctl restart nginx-local`.
-- `opencode/` → actually the **global** OpenCode config; `~/.config/opencode` is a symlink to this directory. Editing it: `AGENTS.md`, `CONTEXT.md`, `opencode.json`, `skills/` are injected with hot-reload into **every session of every repo on this machine**. User confirmation required before persisting edits (per the global file's own caution).
+- `opencode/` → actually the **global** OpenCode config — one directory, two delivery mechanisms: a whole-directory symlink on the host, a bind mount in the agent container (there the path presents as a real directory; `readlink` finds nothing, so identity is proved by device:inode equality, not link shape). Editing it: `AGENTS.md`, `CONTEXT.md`, `opencode.json`, `skills/` are injected with hot-reload into **every session of every repo on this machine**. User confirmation required before persisting edits (per the global file's own caution).
 
 Traps agents have tripped on:
 

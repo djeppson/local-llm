@@ -39,3 +39,13 @@
 - **grill-me** — scoping the pattern expansion; one question at a time.
 - **handoff-lifecycle** — state/INDEX bookkeeping; digestion sequencing.
 - **sec-review** — digestion exit gate over remaining artifacts.
+
+## Phase 2026-12-16 — mechanism claims made side-aware (session 4)
+
+Two agent-reported confusions resolved; package user-approved ("looks good"), on disk, gates green, **awaiting user diff review + commit**:
+
+- **Trigger:** (a) docs' unqualified "single symlink" / "symlinks here" claims read as false inside the container, where the mountpoint presents as a real directory and `readlink` finds nothing; (b) the user-wide skills rule never named the `skill` tool, so agents fell back to `read`/`cat` on SKILL.md files.
+- **Root cause (shared):** the guidance described the mechanism inaccurately or incompletely, and the vague rule lost to the model's trained prior (SKILL.md-as-document).
+- **Fix applied across 7 files:** repo-root `AGENTS.md` (redirect-map bullet), `opencode/README.md` (opening claim + new Provenance entry dated 2026-12-16), `docs/opencode-container.md` (Config bullet), `podman-compose.yml` (cfg comment; comment-only, zero execution effect), `shell-allow-audit` SKILL.md + references/semantics.md, and `opencode/AGENTS.md` — the latter replacing the broken sentence with: load skills only via the `skill` tool (exact ID, case-sensitive, advertised list, never the frontmatter `name`); supporting-file reads after load remain normal; absent tool = report, don't fall back to file reads. Canonical clause everywhere: `~/.config/opencode` **is** this directory — symlink on the host, bind mount in the container; identity is device:inode, not link shape.
+- **Gates:** `mdformat --wrap no --compact-tables` ran clean over the six markdown files — with one incidental hunk it introduced: a collapsed double-space in repo-root `AGENTS.md` line 3 (pre-existing non-compliance, kept deliberately); `yamllint` clean on the compose comment. Hot-reload verified live via harness-injected diffs.
+- **Untouched on purpose:** a pre-existing, unrelated working-tree edit in `opencode/skills/deep-code-review/SKILL.md` (step-1 "Resolve the target" wording) predates this phase and stays out of the suggested staging paths.

@@ -105,9 +105,10 @@ services:
       - ~/projects/infinity:/root/projects/infinity
       - ~/projects/critter:/root/projects/critter
       - ~/projects/ia:/root/projects/ia
-      # Cfg: config surface = this repo's opencode/ dir, RW — the same file
-      # the host uses (~/.config/opencode symlinks here); runtime state
-      # files land in-dir and are gitignored (existing blessed pattern).
+      # Cfg: config surface = this repo's opencode/ dir, RW — the same
+      # directory the host uses (it reaches it via the ~/.config/opencode
+      # symlink); runtime state files land in-dir and are gitignored
+      # (existing blessed pattern).
       - ./opencode/:/root/.config/opencode:z
       # Session state — the container service is the SINGLE WRITER. The
       # host service must be stopped before this container starts (no

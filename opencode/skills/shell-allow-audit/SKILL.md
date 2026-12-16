@@ -10,7 +10,7 @@ Turn one-off `ask` prompts into durable, minimal `allow` rules — for the comma
 ## Scope
 
 - Territory is `permissions` entries with `action: "shell"` — read/edit/webfetch etc. rules are out of scope.
-- Target file: `~/projects/local-llm/opencode/opencode.json` — the **live global** config (`~/.config/opencode` symlinks into this directory). It hot-reloads into every session on this machine on save; raise edits with the user **before persisting** (repo `opencode/` caution).
+- Target file: `~/projects/local-llm/opencode/opencode.json` — the **live global** config (`~/.config/opencode` **is** this directory — symlink on the host, bind mount in the container; identity is device:inode, not link shape). It hot-reloads into every session on this machine on save; raise edits with the user **before persisting** (repo `opencode/` caution).
 - `external_directory` concerns are **ignored by policy**: the session's Location is already the target directory.
 
 ## Workflow

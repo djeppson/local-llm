@@ -11,7 +11,7 @@ Matching facts as established in the 2026-12 audit, from the OpenCode permission
 
 ## Live config
 
-- File: `opencode/opencode.json` in this repo (`~/.config/opencode` is a symlink into this directory).
+- File: `opencode/opencode.json` in this repo (`~/.config/opencode` **is** this directory — symlink on the host, bind mount in the container; identity is device:inode, not link shape).
 - **Hot-reloads on save** — an edit is live in every session on this machine immediately.
 - The repo-root `opencode.json` is providers-only (no shell rules) — there is no local override to worry about.
 - Style: one rule per line; JSONC with pre-existing trailing commas (valid — do not "fix" them).
