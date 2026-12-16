@@ -1,11 +1,11 @@
 ---
 name: review-correctness
-description: Correctness area of the deep-code-review supervisor — logic and completeness vs. the spec/contract, edge and degenerate cases, and differential review against the stated upstream or locked design. Loaded by ID from deep-code-review; deliberately not advertised on its own.
+description: Correctness review — logic and completeness vs. the spec/contract, edge and degenerate cases, and differential review against the stated upstream or locked design. Reports anchor-cited, severity-ranked findings (file:line + why + fix) or NONE.
 metadata:
   opencode/autoinvoke: false
 ---
 
-One area of the `deep-code-review` supervisor. This lens is **open + anchored**: the standard supplies the warrant, not a closed net — an admissible finding engages a published anchor or a named upstream fact ("the change must mirror `<upstream>`, and here it diverges"); "it looks wrong" is not a finding.
+This lens is **open + anchored**: the standard supplies the warrant, not a closed net — an admissible finding engages a published anchor or a named upstream fact ("the change must mirror `<upstream>`, and here it diverges"); "it looks wrong" is not a finding.
 
 ## Authorities
 
@@ -26,7 +26,7 @@ One area of the `deep-code-review` supervisor. This lens is **open + anchored**:
 
 ## Report
 
-A lens reports; it does not approve — the synthesis produces the single verdict. There is no per-lens verdict and no assumptions section: caveats ride inside `why:`.
+This lens reports; it does not approve. The output has no verdict line and no assumptions section: caveats ride inside `why:`.
 
 Output exactly this shape, no preamble:
 

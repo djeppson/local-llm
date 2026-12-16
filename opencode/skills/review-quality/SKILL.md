@@ -1,11 +1,11 @@
 ---
 name: review-quality
-description: Code quality / idiom area of the deep-code-review supervisor — idiomatic, well-structured code with single responsibility, no excessive redirection, and explicit error handling. Loaded by ID from deep-code-review; deliberately not advertised on its own.
+description: Code quality / idiom review — idiomatic, well-structured code with single responsibility, no excessive redirection, and explicit error handling. Reports anchor-cited, severity-ranked findings (file:line + why + fix) or NONE.
 metadata:
   opencode/autoinvoke: false
 ---
 
-One area of the `deep-code-review` supervisor. This lens is **open + anchored**: the standard supplies the warrant, not a closed net — an admissible finding engages a published anchor or a named upstream fact ("the change must mirror `<upstream>`, and here it diverges"); "it looks wrong" is not a finding.
+This lens is **open + anchored**: the standard supplies the warrant, not a closed net — an admissible finding engages a published anchor or a named upstream fact ("the change must mirror `<upstream>`, and here it diverges"); "it looks wrong" is not a finding.
 
 ## Authorities
 
@@ -24,7 +24,7 @@ One area of the `deep-code-review` supervisor. This lens is **open + anchored**:
 
 ## Report
 
-A lens reports; it does not approve — the synthesis produces the single verdict. There is no per-lens verdict and no assumptions section: caveats ride inside `why:`.
+This lens reports; it does not approve. The output has no verdict line and no assumptions section: caveats ride inside `why:`.
 
 Output exactly this shape, no preamble:
 
