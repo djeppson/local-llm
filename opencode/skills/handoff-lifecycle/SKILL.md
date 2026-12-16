@@ -37,3 +37,13 @@ Update the state word in place when the handoff transitions. Digestion removes t
 1. **Removal.** Delete the handoff document and its `INDEX.md` line.
 
 Order matters: the gate runs *before* removal because removal deletes the handoff's context and recorded findings with it — what survives is what gets reviewed.
+
+## Disposition / maintain (the kb *write*)
+
+The **conformance** lens in `deep-code-review` *reads* the knowledge base — it checks the change against the repo's codified rules. This section is its counterpart: when a review surfaces a *durable rule* that should be **codified** (added to `AGENTS.md`, `CONTEXT.md`, or a new standard), that is the kb *write* — the **maintain** operation — and it is gated. It never happens *inside* a review.
+
+Three guards:
+
+- **Lifecycle.** A promotion of a finding to a codified rule happens **only at digestion**, as part of the durability check above — **never mid-review**. A review *proposes* the rule; it does not enact it. This keeps the read (conformance) and the write (maintain) on separate surfaces, so a review cannot rewrite the very rules it is checking against.
+- **Permission.** A promotion requires **explicit user permission** and lands as a **proposed diff** (propose-and-review): the agent edits `AGENTS.md` / `CONTEXT.md` and yields the diff; the user reviews and commits. The agent never commits the rule itself.
+- **Distillation predicate — DEFERRED.** *What* may be promoted is decided by a candidate test (a finding that recurs, is non-obvious, and is worth institutionalizing) — but the **admission rule is not yet codified**. Until it is, a promotion is *proposed*, not auto-admitted: surface the candidate and let the user decide.
