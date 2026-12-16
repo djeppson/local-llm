@@ -208,7 +208,7 @@
           },
           "settings": {
             "max_completion_tokens": 16384,
-            "reasoningEffort": "low"
+            "reasoningEffort": "xhigh"
           },
           "capabilities": {
             "input": [
