@@ -7,9 +7,11 @@
 ARG OPENCODE_VERSION
 FROM ghcr.io/anomalyco/opencode:${OPENCODE_VERSION}
 
+# grep: the base's /bin/grep is the BusyBox applet, which rejects GNU long
+# options (--exclude-dir, --include) — such searches die before reading anything.
 # py3-packaging: py3-virtualenv 21.3.3 imports `packaging` at load time but
 # declares no dep on it (upstream Alpine bug) — without it `virtualenv` dies.
-RUN apk add --no-cache bash curl git python3 py3-virtualenv py3-packaging build-base musl-dev file
+RUN apk add --no-cache bash curl git grep python3 py3-virtualenv py3-packaging build-base musl-dev file
 
 # Rust bumps are deliberate: RUSTUP_VERSION keys the archive URL, RUST_VERSION
 # pins the toolchain; RUSTUP_INIT_SHA256 must match the upstream sidecar:
