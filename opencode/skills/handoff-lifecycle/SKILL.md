@@ -1,6 +1,6 @@
 ---
 name: handoff-lifecycle
-description: Manage `.scratch/` handoffs across their lifecycle — the states (new, active, pending-digestion), `INDEX.md` bookkeeping, and digestion (the pre-removal checklist, the waivable sec-review exit gate, and removal). Use when asked to digest a handoff, mark one pending-digestion, or explain what a handoff's state means.
+description: Manage `.scratch/` handoffs across their lifecycle — the states (new, active, pending-digestion), `INDEX.md` bookkeeping, and digestion (the pre-removal checklist, the waivable sec-review exit gate, and removal). Use when asked to digest a handoff, when a handoff has converged and must be closed out, to mark one pending-digestion, or to explain what a handoff's state means.
 argument-hint: "the handoff to act on (defaults to the pending-digestion entry in .scratch/INDEX.md)"
 ---
 
@@ -26,9 +26,9 @@ Update the state word in place when the handoff transitions. Digestion removes t
 
 ## Digestion (the terminal event)
 
-**Runs only on explicit user request.** Marking a state (e.g. "mark X pending-digestion") is a separate allowed action and never triggers removal.
+**Triggers on explicit request or lifecycle convergence.** An explicit request always suffices, but is no longer required: a handoff with all phases complete and nothing left but digestion may be digested by the agent on its own, and a clear statement of intent to close the work counts as such a request. Handoff documents are tracked in git, and deletion is reversible from history. Marking a state (e.g. "mark X pending-digestion") is a separate allowed action and never triggers removal.
 
-1. **Pre-removal checklist.** The handoff is the only container for the session's context and recorded findings, and removal is irreversible — answer "what survives the deletion?" first:
+1. **Pre-removal checklist.** Removal is reversible from git history, but the checklist exists so nothing of value vanishes silently — answer "what survives the deletion?" first:
    - **Terminology:** surface any new recurring terms from the finished work as recommendations for `CONTEXT.md` (or explicitly decline) — while the context is still warm.
    - **Durability:** confirm the durable subset of the work is captured in durable form (docs, commits, config). If knowledge exists *only* in the handoff, distill it first (e.g. a `docs/` or `machine/` note).
    - **State:** confirm the handoff has no open phases and its `INDEX.md` entry is consistent (correctly at `pending-digestion`). Open phases block digestion — surface them and let the user decide.
