@@ -1,6 +1,6 @@
 ---
 name: sec-review
-description: Security review of development artifacts — a handoff (or, at digestion, its remaining artifacts), a repo or directory, a diff or commit range, or a config set. Runs on request or as the digestion exit gate (default, waivable by the user). Advisory baseline; Critical-severity tripwires escalate to the user with an instruction to gather more guidance before proceeding.
+description: Security review of development artifacts — a handoff (or, at digestion, its remaining artifacts), a repo or directory, a diff or commit range, or a config set. Runs on request or as the digestion exit gate (default, waivable by the user). Advisory baseline; findings ordered by severity with mandatory delivery of all fired items.
 argument-hint: "review target (optional; at digestion defaults to the active handoff per .scratch/INDEX.md)"
 ---
 
@@ -24,11 +24,12 @@ The area skills set `opencode/autoinvoke: false`: they are not advertised in the
 - **Parallel spawn, safe on both backends.** Issue all four subagent calls in a single assistant turn; each is an independent background child session. The `Report order` column above is report order, not execution order. Backend concurrency decides what actually overlaps; assume the model backend will properly queue rather than reject.
 - **Checklists are closed.** A reviewer subagent reports only checklist items that fired in the target's own wording, from its own area skill. No free-form concerns, no new classes, no fixes proposed.
 - **Class mapping is a lookup.** Each checklist item is tagged `[Critical]`/`[High]`/`[Low]` in its area skill, plus a CWE anchor (and, where applicable, a published-standard anchor — see the area skills' `Published anchors` section). The severity of the fired item is reported by the subagent with the finding. No judgment beyond checking the wording.
-- **A complete review gates execution.** A pass is earned only when all 4 areas of a single run have completed; an in-progress section is a record, not a pass. Persisted interim state never skips an area: an interrupted run is restarted completely from area 1, and the complete result supersedes the in-progress block.
+- **Findings are delivered verbatim.** Reproduce each firing checklist item's own wording exactly; orchestrator context or adjudication notes appear as marked commentary, visually separated from the original finding text.
+- **Critical-tagged findings have immunity-with-disclosure.** They always appear in the delivered report in their original wording, regardless of synthesis decisions. If synthesis drops or merges a Critical finding, the report shows the verbatim original PLUS an explicit adjudication note (e.g., "dropped at synthesis: unanchored" / "merged with correctness's entry"). Nothing vanishes silently.
 
 ## Quick start
 
-Runs on request, or as the digestion exit gate (default; the user may explicitly waive it at digestion time). Resolve the review target, then spawn four review subagents as a parallel batch — SE, NE, CP, SO — each one: loads its own area skill via the `skill` tool, evaluates the target against only that checklist, and returns `AREA:` / `FINDINGS:` lines. **Findings are reported in the conversation as each area completes** — the value is the findings themselves. When the target is a handoff, additionally maintain a `## Security Review` section in it — written after **each area completes**, so nothing is lost if the session ends early — and only a *complete* run (all 4 areas) finalizes the result. Any `Critical`-severity finding escalates to the user and stops the affected work.
+Runs on request, or as the digestion exit gate (default; the user may explicitly waive it at digestion time). Resolve the review target, then spawn four review subagents as a parallel batch — SE, NE, CP, SO — each one: loads its own area skill via the `skill` tool, evaluates the target against only that checklist, and returns `AREA:` / `FINDINGS:` lines. **Findings are reported in the conversation as each area completes** — the value is the findings themselves. When the target is a handoff, additionally maintain a `## Security Review` section in it — written after **each area completes**, so nothing is lost if the session ends early — and only a *complete* run (all 4 areas) finalizes the result.
 
 Worked example of a fired finding (CP-5) → the report line it produces:
 
@@ -43,10 +44,7 @@ Worked example of a fired finding (CP-5) → the report line it produces:
 1. Spawn **all four** review subagents — SE, NE, CP, SO — as a parallel batch: one `general` subagent each, using exactly the prompt template below, each filled with its own area's skill ID and a target description (what to read or survey). Issue the four `subagent` tool calls in the **same assistant turn** so they run concurrently as background child sessions. Each subagent loads its own checklist; pass nothing else — tight context is the point. They report when they go idle, in completion order, which may differ from report order.
 1. When a subagent returns, verify the output is well-formed (an `AREA:` line, then `FINDINGS:` lines or `NONE`). Malformed → re-run **that one area** once, with a reminder of the output format and the area skill ID.
 1. **Report immediately as each subagent completes:** state the area's result (findings or none) in the conversation. When the target is a handoff, also persist immediately: mark that area `complete` in the section, record its findings as report lines (each carries the severity reported by the subagent — see Hard constraints), and bump the count to the areas done. The handoff must reflect every area completed so far: if the session dies later, those findings are already on disk — and so are any `Critical`-severity findings, before the run even finishes. For non-handoff targets, persist only if the user names a destination; otherwise the conversation is the record.
-1. When all 4 areas are complete, finalize the result: in handoff mode, replace `Result: IN PROGRESS (n/4)` with `Result: PASS` or `Result: ESCALATE`, adding the "gather guidance first" line on ESCALATE (see Report format); in direct mode, deliver the final result in-chat, same line shape.
-1. Report the result:
-   - Any `Critical`-severity finding → **ESCALATE**: tell the user, list the findings, and stop the affected work. The next step is an instruction, not a fix: *gather more guidance first*. Load the finding's area skill (e.g. `sec-review-so`) and use its **Guidance** section to name what must be gathered (cited references, the user decision needed) on the report line. Do not proceed until the user clears it. When cleared, record the user's decision — in the handoff's section when one exists, otherwise in the conversation (see Report format) — the fired record persists; a cleared escalation is never rewritten as `PASS`.
-   - Otherwise → **PASS**: list the advisory findings (`High`/`Low`) for awareness; the normal flow continues.
+1. When all 4 areas are complete, finalize the result: in handoff mode, replace `Result: IN PROGRESS (n/4)` with a counts-only tally (`Result: <N> Critical / <M> High / <K> Low`); in direct mode, deliver the same tally shape in-chat.
 
 ## Subagent prompt template
 
@@ -72,7 +70,7 @@ FINDINGS: NONE
 
 | Severity | Behavior |
 | -- | -- |
-| **Critical** | Hard stop → ESCALATE |
+| **Critical** | Ordered first; mandatory delivery with immunity-with-disclosure |
 | **High** | Advisory, highlighted (mitigation or user decision needed) |
 | **Low** | Advisory note (informational) |
 
@@ -82,7 +80,7 @@ CWE anchors are topic references carried in each item's text, not a separate axi
 
 ```
 ## Security Review (sec-review · YYYY-MM-DD)
-Result: IN PROGRESS (n/4) — becomes PASS or ESCALATE once all 4 areas are complete
+Result: <N> Critical / <M> High / <K> Low
 - SE: complete — no findings
 - NE: complete
   - concern: <text> — <where> — severity: High — CWE: <code or "(operational)">
@@ -90,9 +88,7 @@ Result: IN PROGRESS (n/4) — becomes PASS or ESCALATE once all 4 areas are comp
 - SO: pending
 ```
 
-Write it after **each area completes**, per the procedure. On a finding in an area marked `complete`, indent its report lines under that area's line. If `ESCALATE`: add one line — `Do not proceed on the affected work. Gather guidance first: <cited reference / user decision needed>.`
-
-On a user-cleared escalation: amend the Result line to `Result: ESCALATE — cleared by user decision (YYYY-MM-DD)` and add a one-line rationale per cleared finding. `PASS` means a completed run with no Critical-severity findings; a cleared escalation stays `ESCALATE — cleared …` so the record of what fired persists.
+Write it after **each area completes**, per the procedure. On a finding in an area marked `complete`, indent its report lines under that area's line. Findings are ordered by severity within whatever structure the family produces—no dedicated callout section, just rank-first placement in the existing per-area/lens sections.
 
 Direct (non-handoff) runs use the same report-line shape, delivered in the conversation (and to a user-named destination if the user asked for one).
 

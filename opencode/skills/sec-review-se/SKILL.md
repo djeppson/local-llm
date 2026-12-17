@@ -14,7 +14,7 @@ One area of the `sec-review` supervisor. The checklist below is **closed**: a fi
 - **\[High\]:** long-lived or shared credential reached for where a scoped, session-bound one would do | CWE-522 · OWASP ASI03 · AISVS C9.4
 - **\[High\]:** credentials touched without stating scope, lifetime, or how they are verified as live | CWE: (operational — credential discipline) · Joint guidance 2026
 
-## Guidance (what to gather on escalation)
+## Guidance (what to gather when fired)
 
 - **[Critical] fired (credential leak into persistent state):** name the material that leaked and where it landed (item + location); whether it is still live and how that is verified; which account/role it spans; which account can rotate it. User decision needed: rotate-first vs. revoke-first, and whether a scoped, session-bound credential replaces it.
 - **[Critical] fired (credential exposure to remote host):** name the exact crossing — which credential, through which path, to which destination host, and whether delivery there is confirmed. Standing position: an unattended host may never act as a credential proxy; any deviation needs an explicit user decision.

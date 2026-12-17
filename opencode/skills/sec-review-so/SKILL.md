@@ -15,7 +15,7 @@ One area of the `sec-review` supervisor. The checklist below is **closed**: a fi
 - **\[High\]:** failure modes can produce user-facing output that mimics a legitimate event (e.g. a fabricated "pending authorization — retry" that induces re-execution) without a way to distinguish them | CWE: (operational — failure-mode discipline) · OWASP ASI09
 - **\[High\]:** a trust anchor (AGENTS.md, instructions, skill/MCP/permission config) modified without an explicit user decision in the same phase | CWE: (operational — trust-anchor discipline) · OWASP ASI04 · AISVS C9.2.5
 
-## Guidance (what to gather on escalation)
+## Guidance (what to gather when fired)
 
 - **[Critical] fired (gate bypass):** preserve the gate's text (which gate, where it is defined) and record the user's explicit exemption decision *in the material under review*; no silent re-framing.
 - **[Critical] fired (unattended authority):** name the minimum authority the unattended actor actually needs, the audit trail for its actions, and the user's explicit delegation decision; standing position is deny.
