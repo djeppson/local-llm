@@ -69,7 +69,7 @@ Match the lane to the request rather than defaulting everything to managed engin
 
 ### Skills and tool permissions
 
-- **Load skills only via the `skill` tool** (exact ID, case-sensitive, from the advertised list — never the frontmatter `name`). Never `read`/`cat`/`grep` a SKILL.md as a loading substitute; file access bypasses the harness's skill machinery and is the wrong method even when it appears to succeed. Reading a loaded skill's supporting files afterwards is normal and expected. If the `skill` tool is absent from your context, report it — do not fall back to file reads.
+- **The `skill` tool is the only way to load a skill** (exact ID, case-sensitive, from the advertised list — never the frontmatter `name`). Reading SKILL.md directly — or any file under `skills/` as a loading substitute — bypasses the harness's skill machinery and is the wrong method even when it appears to succeed. Once a skill is loaded, reading its supporting files is normal and expected. If the `skill` tool is absent from your context, report it — do not fall back to file reads.
 - The live allow/deny inventory is `~/.config/opencode/opencode.json` — the single source of truth. Never copy it into instructions, skills, or notes; point at it.
 - Before adding, removing, or reshaping any `shell` permission rule, load the `shell-allow-audit` skill (matching semantics, safety rubric, hole-shape catalog). Never add a mid-wildcard allow shaped `X * Y *`: a mutating command whose arguments complete the literal suffix will match it.
 - Prefer already-allowed command forms over widening the allowlist; a repeated ask prompt is the signal to audit, not to broaden.

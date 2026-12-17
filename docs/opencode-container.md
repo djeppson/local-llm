@@ -28,10 +28,25 @@ The OpenCode agent itself runs in the compose stack: container `opencode-agent` 
 Container + mounts **is** the isolation unit: OpenCode's own model is in-process policy only, no OS sandbox (vendor-blessed pattern: official Docker image + `serve`).
 
 - **Per-repo mounts** — `local-llm`, `critter`, `ia` at `/root/projects/<repo>` (RW). Adding a repo = one deliberate compose edit. The mount set is the hard boundary between repos under any permission posture.
+
 - **No container runtime access** — no podman socket, no podman/nerdctl in the image. Mounting the socket would be a full runtime pass and would let the agent escape its own boundary. Standing rule (Q4): the agent may edit compose/repo files; **applying and verifying runtime changes (restarts, `podman ps`, endpoint checks) is human-executed** — the agent yields exact commands, the user runs them. "The platform manages the agent, never the reverse."
+
 - **AWS credentials** — carved-out artifact: `~/.aws/opencode/credentials` (host) → `/root/.aws/credentials:ro` (container). Never a view into the human's live files (`~/.aws/credentials` holds human SSO sessions; `~/.ssh` personal keys). Human and agent credentials never share a file. Extraction recipe (reusable for future credential phases): `awk '/^\[/{insec=($0=="[ai-agent]")} insec' ~/.aws/credentials > ~/.aws/opencode/credentials && chmod 600 …`. Verification: `AWS_SHARED_CREDENTIALS_FILE=… aws sts get-caller-identity --profile ai-agent` (`--credentials-file` is **not** a CLI 2.x flag — verified 2026-12-05).
+
 - **Scratch** — container-private tmpfs `/tmp`: wiped on restart, zero host trace. Rust `target/` dirs live in the repo mounts; durable scratch dir is an explicit follow-on only if a need appears.
-- **Config** — the repo's `opencode/` dir mounted RW at `/root/.config/opencode` (the same directory the host reaches via the `~/.config/opencode` symlink; in-container the mountpoint presents as a real directory, so link-shape checks prove nothing — identity is device:inode equality). The agent could loosen its own allowlist via RW config — same as today; git diff is the review gate (accepted trade-off, sec-review SO-1).
+
+- **Config** — canonical address `~/.config/opencode`: on the host, a whole-directory symlink into the repo's `opencode/` dir; in-container, that same dir bind-mounted RW at `/root/.config/opencode`, presenting as a real directory. One directory behind every path form — same device:inode, link-shape checks prove nothing. The agent could loosen its own allowlist via RW config — same as today; git diff is the review gate (accepted trade-off, sec-review SO-1).
+
+  Decisive identity check, runnable on either side (`-L` resolves the host-side symlink, a no-op on the container mountpoint):
+
+  ```console
+  stat -Lc '%d:%i %n' ~/.config/opencode ~/projects/local-llm/opencode
+  ```
+
+  Both lines must print the same device:inode — equality, not link shape, is the test.
+
+  Consumption model: the on-disk dir is the delivery surface, not a reading interface — the `instructions` list in `opencode.json` injects the rule files, the `skill` tool activates skills. Reading `skills/` files directly as a loading substitute bypasses that machinery; the governing rule lives in user-wide AGENTS.md § "Skills and tool permissions".
+
 - **Path bridge (S1)** — in-image symlink `/home/jeppson` → `/root` (Dockerfile, commented at the decision site). The host shell names repos `/home/jeppson/projects/<repo>`; compose mounts them at `/root/projects/<repo>`. The symlink makes host path strings resolve as-is, so `cd ~/projects/foo && opencode` keeps working and `opencode.json` keeps portable `~` paths (expanded per side: `/home/jeppson` host, `/root` container). Confirmed empirically 2026-12-06: the container server accepts and anchors client-supplied host path strings across the bridge.
 
 ## Permission posture (observed behavior)
