@@ -1,10 +1,6 @@
 # Handoff Index
 
-- **active** — [handoff-infinity-sandbox-tools.md](handoff-infinity-sandbox-tools.md) — Infinity Code sessions report "no shell or filesystem access" in critter after `infinity rap install --user --crate sandbox-local`. Step 1 done: daemon-PATH hypothesis confirmed (binary reachable as infinity-agent; bwrap present). Decision: **option B** (unit `Environment=PATH=`). **Next: user applies the unit change + restart, verifies with a fresh session (expect RAP toolset loaded + `critter/.infinity/sandbox/` appearing), records the trap in docs.**
-
 - **active** — [handoff-context-hybrid.md](handoff-context-hybrid.md) — context hygiene (2026-12-08, critique arriving from the ia grill session): **hybrid pattern approved + committed** (Q4 `f29de5d`; Q3 dedupe `81b862b`), live (stub in user-wide AGENTS.md, `aws-posture` skill). Account IDs kept out of prose docs per user preference. Expansion **scope set: user-wide AGENTS.md bodies + skill registry hygiene** (area details unset). mdformat frontmatter finding: **fixed + verified, write-a-skill gate note removed, aws-posture YAML warning fixed** (`mdformat-frontmatter==2.2.0` in image + live venv; repo gate carve-out = non-finding). 2026-12-16 phase: **mechanism claims made side-aware** — 7 files (both AGENTS.md, README + provenance entry, container doc, compose comment, shell-allow-audit pair) + sharpened skills-loading rule naming the `skill` tool; gates green. **Next: user reviews the 2026-12-16 diff and commits → then grill the two in-scope areas → digest.**
-
-
 
 - **new** — [handoff-image-gen-plan.md](handoff-image-gen-plan.md) — image generation integration (2026-12-01): grill resolved 6 design decisions (chat-driven in Open WebUI; ComfyUI backend; FLUX.1 dev/schnell; manual model management). **Next: research Open WebUI ↔ ComfyUI integration path** — determine if native connection works or if adapter/middleware needed. Cross-platform requirement: must run on AMD ROCm (dj7900) and Apple Metal (future M5 Ultra).
 
