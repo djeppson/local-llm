@@ -1,6 +1,6 @@
 # Nginx Local Reverse Proxy
 
-SSL-terminating reverse proxy for Open WebUI, managed via **podman-compose** + **systemd**.
+TLS terminator for Open WebUI (`:443`) and the LAN-only plain-HTTP front door for the Infinity Code web UI (`:8082`), managed via **podman-compose** + **systemd**.
 
 ## Quick Start
 
@@ -18,13 +18,13 @@ sudo systemctl status nginx-local
 
 Same pattern as [`local-llm`](../README.md) — a `podman-compose.yml` driven by a systemd service unit.
 
-| Component     | Detail                                                            |
-| ------------- | ----------------------------------------------------------------- |
-| **Container** | `nginx:alpine` on host network                                    |
-| **Ports**     | 443 (SSL), 80 (HTTP) — privileged, requires root                  |
-| **Systemd**   | System-level service at `/etc/systemd/system/nginx-local.service` |
-| **Config**    | `conf.d/` mounted read-only into `/etc/nginx/conf.d`              |
-| **Certs**     | `certs/` mounted read-only into `/etc/nginx/certs`                |
+| Component     | Detail                                                                                    |
+| ------------- | ----------------------------------------------------------------------------------------- |
+| **Container** | `nginx:alpine` on host network                                                            |
+| **Ports**     | 443 (SSL), 80 (HTTP) — privileged, requires root; plus non-privileged `:8082` (Infinity)  |
+| **Systemd**   | System-level service at `/etc/systemd/system/nginx-local.service`                         |
+| **Config**    | `conf.d/` mounted read-only into `/etc/nginx/conf.d`                                       |
+| **Certs**     | `certs/` mounted read-only into `/etc/nginx/certs`                                          |
 
 ### Why a System Service (not user service)?
 
@@ -81,7 +81,20 @@ The current live cert is Let's Encrypt, valid to **2026-12-16** (installed 2026-
 
 ## Proxy Configuration
 
-Currently this hosts Open WebUI at the root of the hostname. The config in `conf.d/default.conf` includes:
+Two vhosts live in `conf.d/default.conf`:
+
+### `:8082` — Infinity Code web UI (plain HTTP)
+
+All traffic proxies to the Infinity daemon's WS surface on `127.0.0.1:8081` (the systemd unit `infinity-agent.service`; see [`docs/infinity-agent-user.md`](../docs/infinity-agent-user.md)).
+
+**Why plain HTTP and why a separate port:** the bundled Web UI hardcodes its client URL as `ws://${window.location.host}` with no scheme override — serving it behind the TLS vhost would make browsers load an https page that then attempts a plaintext `ws://` connection, which they block (mixed content). A dedicated non-TLS listener keeps the scheme consistent end-to-end without app-side changes. There is no auth anywhere in this path (see Trust boundary below).
+
+- **Default** (`/`) — the entire surface: static files + WebSocket upgrade, all on the same upstream; WS headers forwarded, buffering off, `tcp_nodelay` on
+- **Timeouts** — 24h on connect/send/read so long-lived agent sessions survive idle periods
+
+### `:443` — Open WebUI (TLS)
+
+Open WebUI served at the root of the hostname. The config includes:
 
 - **API endpoints** (`/api/`) — streaming-optimized, no buffering, extended timeouts for LLM completions
 - **WebSocket endpoints** (`/ws/`, `/socket.io/`) — 24-hour timeout for persistent connections
@@ -90,11 +103,32 @@ Currently this hosts Open WebUI at the root of the hostname. The config in `conf
 
 ## Trust boundary
 
-The endpoint is a **single-user personal stack** — the trust boundary at the edge is **Open WebUI's own account authentication** (self-registration is **closed**; user-confirmed 2026-11-30). Nginx performs no authentication of its own.
+The endpoint is a **single-user personal stack** — nginx itself performs no authentication on either vhost.
 
-**2026-12-08 (user decision): not internet-reachable.** There are no port forwards from the internet to this address; `:443` is reachable from the home LAN only, with remote access via WireGuard (see [`network/network.md`](../network/network.md)). This supersedes the 2026-11-30 posture in which the endpoint was intentionally reachable from the internet over TLS with no IP/origin restriction.
+- **`:443` (Open WebUI):** the edge auth is **Open WebUI's own account authentication** (self-registration is **closed**; user-confirmed 2026-11-30).
+- **`:8082` (Infinity Code web UI): no auth at any layer.** Verified in upstream `infinity-daemon/src/ws_handler.rs`: any WebSocket upgrade request is accepted (no token, no Origin check) and the same listener serves the UI + shell access via RAP tools. Anyone who can reach the port gets an agent with write access to group-writable repos. The boundaries are: bind address (`INFINITY_WS_BIND=127.0.0.1`, so only this proxy can reach it) + firewalld public zone allowing `8082/tcp` from the LAN (opened 2026-12-18; `firewall-cmd --permanent --add-port=8082/tcp`). Same rule as for the daemon's direct surface: never make the port routable beyond the home LAN without adding auth (recorded in the runbook §Traps).
 
-> Recorded 2026-11-30 (sec-review run 3, NE-1 CWE-306 + NE-2 CWE-923 — **accepted + documented**). **2026-12-08 update:** the 2026-11-30 acceptance was premised on intentional internet reachability; with no port forwards in place, that premise no longer holds (the CWE-923 zone-reachability concern is mitigated at the network layer). NE-1 (CWE-306, no edge auth) is unchanged — Open WebUI account auth remains the only auth at the edge.
+**Reachability: LAN-only, both ports (user decisions 2026-12-08 + 2026-12-18).** There are no port forwards from the internet to this host; `:443` (Open WebUI) and `:8082` (Infinity web UI) are reachable from the home LAN only, with remote access via WireGuard (see [`network/network.md`](../network/network.md)). This supersedes the 2026-11-30 posture in which the endpoint was intentionally reachable from the internet over TLS with no IP/origin restriction.
+
+> Recorded 2026-11-30 (sec-review run 3, NE-1 CWE-306 + NE-2 CWE-923 — **accepted + documented**). **2026-12-08 update:** the 2026-11-30 acceptance was premised on intentional internet reachability; with no port forwards in place, that premise no longer holds (the CWE-923 zone-reachability concern is mitigated at the network layer). NE-1 (CWE-306, no edge auth) is unchanged for `:443` — Open WebUI account auth remains the only auth at the edge. **2026-12-18 update:** `:8082` opened in firewalld public zone (`8082/tcp`) for LAN access to the Infinity web UI — a **no-auth** surface (see above), strictly weaker than the Open WebUI path.
+
+## Verifying the proxy surface
+
+```bash
+# Both listeners up (host network — nginx itself binds them)
+ss -ltn | grep -E ':(443|8082)\b'
+
+# Infinity answers on :8082 and serves the bundled Web UI HTML
+curl -s http://127.0.0.1:8082/ | head -5
+
+# Open WebUI on :443 + its auth gate is still intact
+curl -sk https://127.0.0.1/ -o /dev/null -w '%{http_code}\n'   # expect 200 or 302 to /signin
+
+# Firewalld state for the exposed ports
+sudo firewall-cmd --list-ports    # expect: 11434/tcp 80/tcp 443/tcp 8082/tcp ...
+```
+
+A phone/laptop on the LAN can reach `http://<host-ip>:8082/` (no TLS, no auth). If it does not, the two suspects are the firewalld zone (`8082/tcp` missing) and Wi-Fi client isolation on the AP — see [`network/client-connectivity.md`](../network/client-connectivity.md).
 
 ## Management
 

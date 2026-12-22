@@ -6,6 +6,7 @@ Run [Hydro Infinity](https://hydro.run) (the Infinity Code agentic coding tool) 
 
 - **Daemon** — the `infinity` CLI binary (pinned 0.2.0) hosts the daemon in-process: `infinity daemon` → `run_daemon`. Runs as system user `infinity-agent` via `/etc/systemd/system/infinity-agent.service`; SIGTERM/SIGINT shut it down cleanly (removes sock + pid), so `systemctl restart` is clean. State lives in `/home/infinity-agent/.infinity` (`daemon.sock`, `providers.json`, …).
 - **Provider** — out-of-process child: the daemon spawns `ia-provider-openai` (built from the `ia` repo, `crate-split` branch) per `~infinity-agent/.infinity/providers.json`, with **inherited env** — the unit's `IA_*` variables flow straight through to the provider child, where `ia-core::Config::from_env` is the single env boundary.
+- **Toolsets** — RAP servers the daemon spawns per session, declared in the merged `rap.json` (project-level `<repo>/.infinity/rap.json` + user-level `~infinity-agent/.infinity/rap.json`; dedup by `id`, local entries win over user-level). Registered commands: `ia-sandbox-guard` (the front for `sandbox-local` — own section below) and `rap-steering-server` (upstream steering tools, which read the original directory with no workspace claim).
 - **Client** — the `infinity` TUI run by `jeppson` connects to the agent's socket through the `~jeppson/.infinity` → `/home/infinity-agent/.infinity` symlink (socket path resolves via `home_dir()`), no sudo for routine ops.
 - **Boundary** — the shared group `infinity`: `infinity-agent`'s primary group; `jeppson` a supplementary member. One mechanism covers repos (setgid + group RW), the socket (unit `UMask=0007` → `0770`), and logs (group `r`). The `ia` platform repo is **read-only** for the group — the agent reads provider source; only the human builds it.
 
@@ -123,6 +124,12 @@ Restart=on-failure
 Environment=INFINITY_WS_PORT=8081
 Environment=INFINITY_WS_BIND=127.0.0.1
 
+# Toolset PATH — the daemon resolves RAP toolset commands through this path;
+# jeppson's ~/.cargo/bin carries every binary a `cargo install` produced, and
+# the standard chain follows so system tools still resolve. Pinned 2026-12-11
+# (the split-user trap under Traps); verify against the live unit before trust.
+Environment=PATH=/home/jeppson/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
 # Provider knobs — read once by ia-core::Config::from_env in the
 # ia-provider-openai child; the daemon spawns providers with inherited env.
 # IA_CONTEXT_WINDOW must track Ollama's actual num_ctx (compaction hook):
@@ -142,6 +149,33 @@ WantedBy=multi-user.target
 ```
 
 `UMask=0007` is the socket lever: unix-socket `connect()` requires **write** permission, and `infinity-daemon` binds with no chmod — mode is purely `0777 & ~umask` → `0770` → group-writable → `jeppson` (supplementary member of `infinity`) connects without sudo.
+
+## Toolset front — `ia-sandbox-guard` (added 2026-12-22)
+
+The requirement behind the component: **every new session must initialize through `clone_repo`** — a fail-safe bootstrap before any file-access attempt. Stock upstream advertises `open_sandbox_direct` and dead-ends pre-claim operations with generic errors, so the fix is a front rather than a patch: no edits to the upstream `infinity` tree, config + wrapper only. `ia-sandbox-guard` (crate in the `ia` repo; modules `wire`, `state`, `gate`, `manifest`, `invoke`, `forward` under `main`) speaks the RAP wire, privately spawns `sandbox-local`, and hides the direct tool entirely.
+
+- **Spawn & handshake.** The daemon registers it as a `toolset_command` and spawns it with inherited env. The guard resolves the bare name `sandbox-local` through the unit's pinned PATH, passes the private child an explicit absolute `--metadata-dir` (one store shared by both processes), then binds its own ephemeral loopback port and emits `{"port": …}` as the required first stdout line. It learns the child's port from the child's piped stdout (stdin/stderr nulled, `kill_on_drop`); the announce must arrive within 10 s. A one-shot liveness probe follows — connect failure there is a hard boot failure — after which every request is relayed byte-transparently except the one class of call the gate intercepts.
+
+- **The gate.** Pre-claim, any invocation other than `clone_repo` receives the single corrective line "No workspace claimed for this thread — call `clone_repo` first", posted to the daemon's callback URL and answered **200** (a non-2xx makes the daemon fall back to its generic template). Malformed invocation JSON → **422**, mirroring upstream; callback-delivery failure or unreachable backend → **502**. Claim state is the backend's own record store — `<metadata_dir>/<group_id>.json` present ⇒ claimed, written by the backend on a successful claim and read by the guard through the shared metadata dir; once it exists, everything passes through untouched.
+
+- **The manifest.** `open_sandbox_direct` is filtered out of the advertised toolset entirely, and the lifecycle rule (call `clone_repo` first) is prepended to every remaining description — the model never sees the direct tool to reach for, and each visible tool leads with the rule.
+
+- **Registration — replace, never append.** All three identity values (`command`/`id`/`crate_name`) swap to `"ia-sandbox-guard"` in the existing entry:
+
+  ```json
+  {
+    "type": "toolset_command",
+    "command": "ia-sandbox-guard",
+    "id": "ia-sandbox-guard",
+    "crate_name": "ia-sandbox-guard"
+  }
+  ```
+
+  Merge dedups by `id` (local wins over user-level), but two entries in one file both spawn — duplicate tool names, an ambiguous manifest. The `rap-steering-server` entry stays untouched: steering tools read the original directory with no workspace claim.
+
+- **Install & rebuild discipline.** Quality gates first — `cargo fmt`, clippy (no new warnings), tests green — then `cargo install --path crates/ia-sandbox-guard` as `jeppson`: the binary lands in `~/.cargo/bin`, traversable via the pinned `Environment=PATH=` above. After any rebuild: reinstall the binary **and restart the unit** — the daemon caches toolset manifests per boot. The writability traps below apply unchanged: the guard writes its log beside the records it describes, so a group-no-write `.infinity` kills the backend before it announces, and the guard fails its boot the same opaque way (the daemon NULs stderr).
+
+First host-side proof (pending): with the unit running and a session live, `pgrep` shows the `ia-sandbox-guard` → `sandbox-local` pair; the advertised manifest lists no `open_sandbox_direct`; a pre-claim read returns the corrective line instead of "repo not found"; after `clone_repo` the same operation passes through untouched.
 
 ## Verification
 
