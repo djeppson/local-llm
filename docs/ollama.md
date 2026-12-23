@@ -1,26 +1,26 @@
 # Ollama on dj7900
 
-How Ollama is set up on the LLM host. Verified live 2026-12-05; DRI/GPU facts re-verified 2026-12-07.
+How Ollama is set up on the LLM host. This guide describes current Compose-managed deployment; dated installation history appears below.
 
 ## TL;DR
 
-- **What** — Ollama serving local GGUF models (official image, ROCm build)
-- **How it runs** — `ollama` service in the `local-llm` podman compose stack (`docker.io/ollama/ollama:0.40.22-rc0-rocm`), started by the user unit `local-llm`; the legacy system unit is **disabled**
+- **What** — Ollama serving local models through its native API and an OpenAI-compatible API
+- **How it runs** — the `ollama` sibling service defined by [`podman-compose.yml`](../podman-compose.yml), which is authoritative for the live image and service definition
 - **Bind** — `127.0.0.1:11434` (loopback only; not reachable over the LAN)
 - **GPU** — Radeon RX 7900 XTX (gfx1100) via ROCm, `HIP_VISIBLE_DEVICES=0`; gfx1100 is supported natively, no `HSA_OVERRIDE_GFX_VERSION` needed
 - **Tuning** — `OLLAMA_KV_CACHE_TYPE=q4_0`, `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_CONTEXT_LENGTH=96000`, `OLLAMA_KEEP_ALIVE=30m` (set in the compose service)
-- **Models** — stored in `/var/lib/ollama/.ollama/models` (~64 GB on 2026-12-05, owned by `jeppson`), bind-mounted into the container. Live list at `http://localhost:11434/api/tags`.
+- **Models** — stored in `/var/lib/ollama/.ollama/models`, bind-mounted into the container. Live list at `http://localhost:11434/api/tags`.
 - **APIs** — Ollama `http://localhost:11434`; OpenAI-compatible `http://localhost:11434/v1`
 
 ## Runtime
 
-The `ollama` service in [`podman-compose.yml`](../podman-compose.yml) (project `local-llm`, started by the user unit `local-llm`): pinned image `docker.io/ollama/ollama:0.40.22-rc0-rocm`, bridge network publishing `127.0.0.1:11434:11434`, GPU device nodes `/dev/kfd` + `/dev/dri`, `seccomp=unconfined` (documented ROCm requirement), `shm_size: 16g`.
+[`podman-compose.yml`](../podman-compose.yml) defines the `ollama` sibling container and all of its runtime settings. It publishes only `127.0.0.1:11434:11434`, mounts `/var/lib/ollama/.ollama`, passes `/dev/kfd` and `/dev/dri` to the container, and sets the environment shown in its `environment:` block.
+
+The compose service uses the image default user. Under rootless Podman that maps to host UID 1000, which owns the mounted model store. See the comments and values directly in the Compose file; this guide intentionally does not duplicate the image tag.
 
 **Store-knob gotcha:** the image bakes in `ENV OLLAMA_MODELS=/root/.ollama/models`, which **wins over `OLLAMA_HOME`**. The compose service therefore sets `OLLAMA_MODELS=/var/lib/ollama/.ollama/models` explicitly. Verify against the startup env map in the container log, not the compose file — a first-cutover bug silently used an empty in-layer store (see Install history).
 
-The legacy **system** unit `/etc/systemd/system/ollama.service` is **disabled** (2026-12-05); the unit file and host binary `/usr/local/bin/ollama` are kept for rollback. Rollback: `sudo chown -R 957:957 /var/lib/ollama/.ollama && sudo systemctl enable --now ollama`, then `podman compose stop ollama` to free the port.
-
-The repo ships an `ollama.service` symlink to that (now disabled) unit, for audit.
+The legacy **system** unit `/etc/systemd/system/ollama.service` is **disabled** (2026-12-05); the unit file and host binary `/usr/local/bin/ollama` are kept for rollback. It is not part of the current deployment path described here.
 
 ## Day-2 operations
 
@@ -47,8 +47,8 @@ curl -s http://localhost:11434/api/version
 ## Install history (Arch / EndeavourOS)
 
 - **Original (2025–2026):** AUR `ollama` + `ollama-rocm`, running as a user unit (`~/.config/systemd/user/ollama.service`, since removed).
-- **2026-11-26:** consolidated to the **official binary** at `/usr/local/bin/ollama` under a **system** unit; AUR packages removed; tuning folded into the main unit file (drop-in retired); `HSA_OVERRIDE_GFX_VERSION` dropped (binary 0.40.18 / bundled ROCm 7.2 supports gfx1100 natively — verified `100% GPU` without it); leftover `~/ollama` store (incl. the only qwen3.5 27b copy — re-pull from the registry if ever needed) deleted.
-- **2026-12-05:** containerized into the `local-llm` podman compose stack as `docker.io/ollama/ollama:0.40.19-rocm`; the 64 GB store `/var/lib/ollama/.ollama` was chowned from `ollama`(957) to `jeppson`(1000) and bind-mounted; the **system** unit was **disabled** (unit file + host binary kept for rollback). Caught and fixed a first-cutover bug: the image's baked-in `ENV OLLAMA_MODELS` won over `OLLAMA_HOME` and an ephemeral in-layer store was silently used — compose now sets `OLLAMA_MODELS` explicitly. Verified: GPU offload `gfx1100` (RX 7900 XTX), ~47 t/s on `qwen3.8:27b`, all 8 store models listed.
+- **2026-11-26:** consolidated to the official host binary and system unit, then moved that configuration toward the current Compose-managed deployment; `HSA_OVERRIDE_GFX_VERSION` was dropped because the selected ROCm build supports gfx1100 natively.
+- **2026-12-05:** began the move into the `local-llm` Podman Compose stack. The 64 GB model store `/var/lib/ollama/.ollama` was chowned from `ollama` (957) to `jeppson` (1000) and bind-mounted. The system unit was disabled, but its unit file and host binary were retained for rollback. A first-cutover bug was caught and fixed: the image’s baked-in `ENV OLLAMA_MODELS` won over `OLLAMA_HOME`, so Compose now sets `OLLAMA_MODELS` explicitly.
 
 References:
 

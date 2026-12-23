@@ -102,7 +102,7 @@ podman exec -it open-webui bash
 
 ## Related components (pointers only)
 
-- **Ollama** (LLM, ROCm/GPU, `:11434`) — system service `/etc/systemd/system/ollama.service`; models in `/var/lib/ollama/.ollama/models/` (see `docs/ollama.md`)
+- **Ollama** (LLM, ROCm/GPU, `:11434`) — sibling container defined by [`podman-compose.yml`](../podman-compose.yml); see [`ollama.md`](./ollama.md)
 - **SearXNG** (web search, `:8411`) — sibling container `searxng-core` in the same `podman-compose.yml`; config in `~/projects/local-llm/core-config/`
 - **nginx** (TLS, `:443` → `:8080`) — `~/projects/local-llm/nginx-local/` + `/etc/systemd/system/nginx-local.service`
 - **Cert renewal** (certbot → S3 → `~/projects/local-llm/nginx-local/certs/`) — see `~/projects/local-llm/nginx-local/README.md`

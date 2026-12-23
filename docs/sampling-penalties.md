@@ -1,21 +1,17 @@
 # Sampling penalties — mechanics and agent-traffic guidance
 
-Sampling penalties shape generation dynamics by rewriting logits before temperature. Three families exist across inference servers, with different mechanics and safety profiles for agent traffic.
+Sampling penalties shape generation dynamics by rewriting logits before temperature. Different inference servers expose different field names, so a request body must match the API it targets.
 
 ## Field names by server
 
-**OpenAI-compatible APIs** (Splash, vLLM, TGI, most cloud providers):
+**OpenAI-compatible Chat Completions APIs** use top-level fields whose spelling varies by server implementation. Common OpenAI-compatible APIs use:
 
 - `presence_penalty` [-2, 2]
 - `frequency_penalty` [-2, 2]
-- `repetition_penalty` (positive, default 1 = off)
 
-**Ollama / llama.cpp**:
+**Ollama’s OpenAI-compatible `/v1/chat/completions` endpoint** accepts the same top-level `presence_penalty` and `frequency_penalty` fields. Its native `/api/generate` and `/api/chat` endpoints instead carry them inside an `options` object, along with Ollama/llama.cpp’s additional `repeat_penalty` option (not `repetition_penalty`).
 
-- `repeat_penalty` (note: **different field name** — singular "repeat", not "repetition")
-- No `presence_penalty` or `frequency_penalty` in the native API
-
-Splash uses the HF/OpenAI names (`presence_penalty`, `frequency_penalty`, `repetition_penalty`). Sending `repeat_penalty` to Splash will fail silently or error.
+The distinction matters when configuring clients. For example, OpenCode exposes `max_completion_tokens` as its client-facing completion setting and forwards Ollama’s sampling controls through its provider `body.options`; Ollama itself uses `num_predict`, not `max_completion_tokens`.
 
 ## Penalty mechanics
 
@@ -33,37 +29,35 @@ new_logit = old_logit - (presence_penalty + frequency_penalty × count(token))
 - Attacks verbatim repetition directly: once a phrase appears in the output, its logits drop.
 - Range [-2, 2]; out-of-range → 400 on OpenAI-compatible servers.
 
-### repetition_penalty
+### repeat_penalty (Ollama / llama.cpp) and repetition_penalty (other APIs)
 
-Divides a positive logit and multiplies a negative one for **every token of the prompt or of the output so far**:
+Divides a positive logit and multiplies a negative one for **every token of the prompt or of the output so far**. These names refer to the same multiplicative parameter under their respective API spellings:
 
 ```
-if old_logit > 0: new_logit = old_logit / repetition_penalty
-if old_logit < 0: new_logit = old_logit × repetition_penalty
+if old_logit > 0: new_logit = old_logit / penalty_value
+if old_logit < 0: new_logit = old_logit × penalty_value
 ```
 
 - **Counts prompt + output tokens** — tool-call syntax, `<think>` markers, earlier reasoning all contribute.
 - Multiplicative scaling, not additive.
 - Positive value, default 1 (= off). Values > 1 suppress repetition; < 1 encourage it.
 
-## Why repetition_penalty is unsafe for agents
+## Why a high repeat penalty is risky for agents
 
-**Splash's own docs warn:**
+Server documentation may warn that a value above 1 can delay tool calls and the end of reasoning and change names copied from the context.
 
-> a `repetition_penalty` above 1 can delay tool calls and the end of reasoning and change names copied from the context
-
-The danger: `repetition_penalty` counts **prompt** tokens. In agent traffic, the prompt includes:
+The risk applies to Ollama’s `repeat_penalty` and other APIs’ `repetition_penalty`: they count **prompt** tokens. In agent traffic, the prompt includes:
 
 - Tool-call syntax (JSON, function signatures)
 - Prior tool calls and results
 - `<think>` markers and reasoning traces
 - File paths, variable names, code snippets from context
 
-A high `repetition_penalty` makes all of these *less* likely to appear in the next turn, which:
+A high repeat penalty makes all of these *less* likely to appear in the next turn, which:
 
 1. **Delays tool calls** — the model avoids reproducing the tool-call format it saw in the prompt.
-2. **Changes copied names** — if the prompt contains `my_function()`, a high penalty makes the model less likely to reproduce that exact identifier.
-3. **Delays the end of reasoning** — the model avoids the tokens that signal "thinking is done" because those tokens appeared in earlier turns.
+1. **Changes copied names** — if the prompt contains `my_function()`, a high penalty makes the model less likely to reproduce that exact identifier.
+1. **Delays the end of reasoning** — the model avoids the tokens that signal "thinking is done" because those tokens appeared in earlier turns.
 
 **Result:** the agent gets stuck in meta-reasoning loops, re-deliberating without committing to an action, burning the output-token limit.
 
@@ -75,25 +69,38 @@ A high `repetition_penalty` makes all of these *less* likely to appear in the ne
 - Names copied from context are unaffected.
 - Only the assistant's own generated text is penalized.
 
-Use `presence_penalty` to break verbatim loops without altering agent behaviour. Keep `frequency_penalty=0` and `repetition_penalty` at its neutral 1 unless you have a specific reason to tune them.
+Use `presence_penalty` to break verbatim loops without altering prompt-derived tokens. Keep the repeat-control field at its server’s neutral value unless you have a specific reason to tune it.
 
 ## Setting penalties
 
-### Per request (OpenAI-compatible bodies)
+### Per request
 
-Send the field in the request body; request values win over server defaults:
+For an OpenAI-compatible Chat Completions request, send standard fields at the top level; request values override server defaults where supported:
 
 ```json
 {
   "model": "...",
-  "messages": [...],
+  "messages": [],
   "presence_penalty": 1.5,
-  "frequency_penalty": 0,
-  "repetition_penalty": 1.0
+  "frequency_penalty": 0
 }
 ```
 
-No server change required — ideal for A/B testing.
+For Ollama’s native API, put the equivalent options inside `options`:
+
+```json
+{
+  "model": "...",
+  "messages": [],
+  "options": {
+    "presence_penalty": 1.5,
+    "frequency_penalty": 0,
+    "repeat_penalty": 1.0
+  }
+}
+```
+
+No persistent server configuration is needed for per-request testing.
 
 ### Server-wide defaults (Splash)
 
@@ -121,8 +128,10 @@ Start `presence_penalty=1.0` (conservative for thinking+tools agent traffic; Qwe
 
 **Qwen official recommendations** (from model cards):
 
-- **Thinking mode:** `temperature=1.0`, `top_p=0.95`, `top_k=20`, `min_p=0.0`, `presence_penalty=0.0`, `repetition_penalty=1.0`.
-- **Instruct/non-thinking:** `temperature=0.7`, `top_p=0.80`, `top_k=20`, `min_p=0.0`, `presence_penalty=1.5`, `repetition_penalty=1.0`.
+- **Thinking mode:** `temperature=1.0`, `top_p=0.95`, `top_k=20`, `min_p=0.0`, `presence_penalty=0.0`, repeat control neutral.
+- **Instruct/non-thinking:** `temperature=0.7`, `top_p=0.80`, `top_k=20`, `min_p=0.0`, `presence_penalty=1.5`, repeat control neutral.
+
+The published recommendations may use either Ollama’s `repeat_penalty` field or another API’s `repetition_penalty` field; both names refer here to the same multiplicative parameter at its neutral value of 1.
 
 **Explicit Qwen warning:** "DO NOT use greedy decoding, as it can lead to performance degradation and **endless repetitions**." And: `presence_penalty` can be raised 0–2 to reduce endless repetitions (but too high causes language mixing).
 
@@ -134,6 +143,6 @@ Validation requires reproducing the failure conditions: multi-turn context, tool
 
 ## Doc sources
 
-- **Splash api.md §Sampling:** field names, ranges, mechanics (fetched from `raw.githubusercontent.com/incoai/splash/main/docs/`, Splash 1.8.0).
-- **Qwen model cards:** official sampling recommendations (Hugging Face: `Qwen/Qwen3.8-27B`, `Qwen/Qwen3-8B`).
-- **OpenCode binary:** recognizes `presence_penalty`/`frequency_penalty` strings but **not** `repeat_penalty` (verified by inspection).
+- **Ollama API reference:** OpenAI-compatible request fields and native `options` objects.
+- **Server documentation:** each implementation’s supported penalty names and valid ranges.
+- **Client configuration:** distinguish client-facing settings such as `max_completion_tokens` from the provider API’s `num_predict` field.

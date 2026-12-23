@@ -152,9 +152,11 @@ WantedBy=multi-user.target
 
 ## Toolset front — `ia-sandbox-guard` (added 2026-12-22)
 
-The requirement behind the component: **every new session must initialize through `clone_repo`** — a fail-safe bootstrap before any file-access attempt. Stock upstream advertises `open_sandbox_direct` and dead-ends pre-claim operations with generic errors, so the fix is a front rather than a patch: no edits to the upstream `infinity` tree, config + wrapper only. `ia-sandbox-guard` (crate in the `ia` repo; modules `wire`, `state`, `gate`, `manifest`, `invoke`, `forward` under `main`) speaks the RAP wire, privately spawns `sandbox-local`, and hides the direct tool entirely.
+The requirement behind the component: **sandbox file access must be preceded by `clone_repo`** — a fail-safe bootstrap before any workspace file-access attempt. The separately registered `rap-steering-server` is an intentional exception: its controlled, allowlisted steering-file reads use the original project directory without a workspace claim. Stock upstream advertises `open_sandbox_direct` and dead-ends pre-claim operations with generic errors, so the access policy is implemented by a front rather than a wrapper-only workaround. `ia-sandbox-guard` (crate in the `ia` repo; modules `wire`, `state`, `gate`, `manifest`, `invoke`, `forward` under `main`) speaks the RAP wire, privately spawns `sandbox-local`, and hides the direct tool entirely. The only upstream change is the separately authorized loopback-bind fix in `crates/sandbox-local/src/server.rs`, documented below.
 
 - **Spawn & handshake.** The daemon registers it as a `toolset_command` and spawns it with inherited env. The guard resolves the bare name `sandbox-local` through the unit's pinned PATH, passes the private child an explicit absolute `--metadata-dir` (one store shared by both processes), then binds its own ephemeral loopback port and emits `{"port": …}` as the required first stdout line. It learns the child's port from the child's piped stdout (stdin/stderr nulled, `kill_on_drop`); the announce must arrive within 10 s. A one-shot liveness probe follows — connect failure there is a hard boot failure — after which every request is relayed byte-transparently except the one class of call the gate intercepts.
+
+- **Network trust boundary — localhost containment.** Neither the guard nor the sandbox backend has application-layer authentication; both use plaintext HTTP. The guard binds `127.0.0.1` on an ephemeral port. On 2026-12-23 the user authorized a focused upstream patch to `sandbox-local` so it also binds `127.0.0.1` instead of `0.0.0.0`; the daemon remains the intended caller. Loopback is a host boundary, not a Unix-user boundary: any local process or user that can reach it can connect, and the guard's manifest filtering and claim gate are not a security boundary against direct same-host backend access. Before the patch, a caller who discovered the backend's ephemeral port could bypass the guard directly, including calling `open_sandbox_direct` or pre-claim file operations; the backend also posts results to the invocation's caller-supplied `callback_url`, so a direct caller could direct file or command results to an HTTP endpoint they control. Binding loopback removes the all-interface/LAN backend surface, but same-host direct access remains possible and is the accepted residual boundary for this local deployment. Do not treat the guard as protection against untrusted local users; if that must be enforced rather than assumed, add host containment or authentication as a separate decision.
 
 - **The gate.** Pre-claim, any invocation other than `clone_repo` receives the single corrective line "No workspace claimed for this thread — call `clone_repo` first", posted to the daemon's callback URL and answered **200** (a non-2xx makes the daemon fall back to its generic template). Malformed invocation JSON → **422**, mirroring upstream; callback-delivery failure or unreachable backend → **502**. Claim state is the backend's own record store — `<metadata_dir>/<group_id>.json` present ⇒ claimed, written by the backend on a successful claim and read by the guard through the shared metadata dir; once it exists, everything passes through untouched.
 
@@ -171,11 +173,32 @@ The requirement behind the component: **every new session must initialize throug
   }
   ```
 
-  Merge dedups by `id` (local wins over user-level), but two entries in one file both spawn — duplicate tool names, an ambiguous manifest. The `rap-steering-server` entry stays untouched: steering tools read the original directory with no workspace claim.
+  Merge dedups by `id` (local wins over user-level), but two entries in one file both spawn — duplicate tool names, an ambiguous manifest. The `rap-steering-server` entry stays untouched: those controlled steering reads are intentionally exempt from the guard's clone-first gate. The user approved this registration replacement for diff review on 2026-12-23; commit, push, and merge authority remains with the user.
 
 - **Install & rebuild discipline.** Quality gates first — `cargo fmt`, clippy (no new warnings), tests green — then `cargo install --path crates/ia-sandbox-guard` as `jeppson`: the binary lands in `~/.cargo/bin`, traversable via the pinned `Environment=PATH=` above. After any rebuild: reinstall the binary **and restart the unit** — the daemon caches toolset manifests per boot. The writability traps below apply unchanged: the guard writes its log beside the records it describes, so a group-no-write `.infinity` kills the backend before it announces, and the guard fails its boot the same opaque way (the daemon NULs stderr).
 
-First host-side proof (pending): with the unit running and a session live, `pgrep` shows the `ia-sandbox-guard` → `sandbox-local` pair; the advertised manifest lists no `open_sandbox_direct`; a pre-claim read returns the corrective line instead of "repo not found"; after `clone_repo` the same operation passes through untouched.
+**Earlier host-side proof (pre-loopback-patch, verified on dj7900, 2026-12-23):** after reinstalling the guard and restarting `infinity-agent`, fresh sessions loaded 10 RAP tools (eight filtered sandbox tools plus two steering tools) without the earlier boot warning; the model-facing list omitted `open_sandbox_direct`. A pre-claim `read_file` returned exactly “No workspace claimed for this thread — call `clone_repo` first”. `clone_repo` initialized Jujutsu workspaces; `pwd`, `git rev-parse --show-toplevel`, and `jj root` confirmed the sandbox at `/home/jeppson/projects/ia/.infinity/.sandboxes/.tmpjuZJvM`, and post-claim reads passed through. This predates the loopback-bind patch and is not evidence that the current patched binaries are live.
+
+**Current containment verification (partially verified on dj7900, 2026-12-23):** the daemon restart succeeded. With a fresh session active, `sandbox-local` was observed on `127.0.0.1:45337`; the guard process was present, but the filtered listener output did not show a guard listener. This confirms the backend bind only. The guard listener and current fresh-session manifest/pre-claim behavior still need verification; do not mark containment live until that output is recorded. The host-side procedure for completing the check is:
+
+```console
+cd /home/jeppson/projects/infinity
+cargo fmt --all -- --check
+cargo test -p sandbox-local
+cargo clippy -p sandbox-local --all-targets
+cargo install --path crates/sandbox-local --force
+
+cd /home/jeppson/projects/ia
+cargo fmt --all -- --check
+cargo test -p ia-sandbox-guard
+cargo clippy -p ia-sandbox-guard --all-targets -- -D warnings
+cargo install --path crates/ia-sandbox-guard --force
+
+sudo systemctl restart infinity-agent.service
+sudo ss -ltnp | grep -E 'ia-sandbox-guard|sandbox-local'
+```
+
+If the host lacks the sandbox build prerequisites, stop and report the error rather than substituting an unpatched binary. The daemon boots RAP servers lazily on the first session step, so an empty `ss` result immediately after restart with no session active is expected. The listener output must show `127.0.0.1`, not `0.0.0.0`; a fresh session must omit `open_sandbox_direct` and return the corrective pre-claim response.
 
 ## Verification
 

@@ -79,11 +79,22 @@
             "reasoningEffort": "medium",
             "body": {
               "options": {
-                "num_ctx": 96000
+                "num_ctx": 96000,
+                "temperature": 0.3,
+                "top_p": 0.95,
+                "presence_penalty": 1.5
               }
             }
           },
           "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ],
             "reasoning": {
               "supported": true,
               "effort": [
@@ -97,12 +108,27 @@
         "deepseek-r1:8b": {
           "name": "deepseek-r1:8b (dj)",
           "limit": {
-            "context": 64000
+            "context": 96000
           },
           "settings": {
-            "max_completion_tokens": 16384
+            "max_completion_tokens": 16384,
+            "body": {
+              "options": {
+                "num_ctx": 96000,
+                "temperature": 0.3,
+                "top_p": 0.95,
+                "presence_penalty": 1.5
+              }
+            }
           },
           "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ],
             "reasoning": {
               "supported": true,
               "effort": [
@@ -114,22 +140,61 @@
           }
         },
         "granite4.1:3b": {
-          "name": "granite4.1:3b (dj)"
-        },
-        "gemma4:26b": {
-          "name": "gemma4:26b (dj)",
+          "name": "granite4.1:3b (dj)",
           "limit": {
-            "context": 64000
+            "context": 96000
           },
           "settings": {
             "max_completion_tokens": 16384,
             "body": {
               "options": {
-                "num_ctx": 64000
+                "num_ctx": 96000,
+                "temperature": 0.3,
+                "top_p": 0.95,
+                "presence_penalty": 1.5
+              }
+            }
+          },
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "gemma4:26b": {
+          "name": "gemma4:26b (dj)",
+          "limit": {
+            "context": 96000
+          },
+          "settings": {
+            "max_completion_tokens": 16384,
+            "body": {
+              "options": {
+                "num_ctx": 96000,
+                "temperature": 0.3,
+                "top_p": 0.95,
+                "presence_penalty": 1.5
               }
             },
             "compaction": {
               "type": "summary"
+            }
+          },
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ],
+            "reasoning": {
+              "supported": true
             }
           }
         }
@@ -188,6 +253,37 @@
                 "low",
                 "high",
                 "xhigh"
+              ]
+            }
+          }
+        },
+        "mistral-5-nano:latest": {
+          "name": "mistral-5-nano:latest (uv)",
+          "limit": {
+            "context": 96000
+          },
+          "settings": {
+            "max_completion_tokens": 16384,
+            "reasoningEffort": "high",
+            "body": {
+              "options": {
+                "num_ctx": 96000
+              }
+            }
+          },
+          "capabilities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ],
+            "reasoning": {
+              "supported": true,
+              "effort": [
+                "low",
+                "high",
+                "max"
               ]
             }
           }
