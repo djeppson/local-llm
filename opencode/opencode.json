@@ -291,14 +291,14 @@
         "muse-glimmer-1.5:30b": {
           "name": "muse-glimmer-1.5:30b (uv)",
           "limit": {
-            "context": 96000
+            "context": 131072
           },
           "settings": {
             "max_completion_tokens": 16384,
             "reasoningEffort": "medium",
             "body": {
               "options": {
-                "num_ctx": 96000
+                "num_ctx": 131072
               }
             }
           },
