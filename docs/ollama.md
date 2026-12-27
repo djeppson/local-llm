@@ -8,7 +8,7 @@ How Ollama is set up on the LLM host. This guide describes current Compose-manag
 - **How it runs** — the `ollama` sibling service defined by [`podman-compose.yml`](../podman-compose.yml), which is authoritative for the live image and service definition
 - **Bind** — `127.0.0.1:11434` (loopback only; not reachable over the LAN)
 - **GPU** — Radeon RX 7900 XTX (gfx1100) via ROCm, `HIP_VISIBLE_DEVICES=0`; gfx1100 is supported natively, no `HSA_OVERRIDE_GFX_VERSION` needed
-- **Tuning** — `OLLAMA_KV_CACHE_TYPE=q4_0`, `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_CONTEXT_LENGTH=96000`, `OLLAMA_KEEP_ALIVE=30m` (set in the compose service)
+- **Tuning** — `OLLAMA_KV_CACHE_TYPE=q4_0`, `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_CONTEXT_LENGTH=131072`, `OLLAMA_KEEP_ALIVE=30m` (set in the compose service)
 - **Models** — stored in `/var/lib/ollama/.ollama/models`, bind-mounted into the container. Live list at `http://localhost:11434/api/tags`.
 - **APIs** — Ollama `http://localhost:11434`; OpenAI-compatible `http://localhost:11434/v1`
 

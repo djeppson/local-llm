@@ -72,14 +72,14 @@
         "qwen3.8:27b": {
           "name": "qwen3.8:27b (dj)",
           "limit": {
-            "context": 96000
+            "context": 131072
           },
           "settings": {
             "max_completion_tokens": 16384,
             "reasoningEffort": "medium",
             "body": {
               "options": {
-                "num_ctx": 96000,
+                "num_ctx": 131072,
                 "temperature": 0.3,
                 "top_p": 0.95,
                 "presence_penalty": 1.5
@@ -108,13 +108,13 @@
         "deepseek-r1:8b": {
           "name": "deepseek-r1:8b (dj)",
           "limit": {
-            "context": 96000
+            "context": 131072
           },
           "settings": {
             "max_completion_tokens": 16384,
             "body": {
               "options": {
-                "num_ctx": 96000,
+                "num_ctx": 131072,
                 "temperature": 0.3,
                 "top_p": 0.95,
                 "presence_penalty": 1.5
@@ -142,13 +142,13 @@
         "granite4.1:3b": {
           "name": "granite4.1:3b (dj)",
           "limit": {
-            "context": 96000
+            "context": 131072
           },
           "settings": {
             "max_completion_tokens": 16384,
             "body": {
               "options": {
-                "num_ctx": 96000,
+                "num_ctx": 131072,
                 "temperature": 0.3,
                 "top_p": 0.95,
                 "presence_penalty": 1.5
@@ -168,13 +168,13 @@
         "gemma4:26b": {
           "name": "gemma4:26b (dj)",
           "limit": {
-            "context": 96000
+            "context": 131072
           },
           "settings": {
             "max_completion_tokens": 16384,
             "body": {
               "options": {
-                "num_ctx": 96000,
+                "num_ctx": 131072,
                 "temperature": 0.3,
                 "top_p": 0.95,
                 "presence_penalty": 1.5
@@ -210,14 +210,14 @@
         "qwen3.8:27b": {
           "name": "qwen3.8:27b (uv)",
           "limit": {
-            "context": 96000
+            "context": 131072
           },
           "settings": {
             "max_completion_tokens": 16384,
             "reasoningEffort": "medium",
             "body": {
               "options": {
-                "num_ctx": 96000
+                "num_ctx": 131072
               }
             }
           },
@@ -235,14 +235,14 @@
         "qwen4:35b-a3b": {
           "name": "qwen4:35b-a3b (uv)",
           "limit": {
-            "context": 96000
+            "context": 131072
           },
           "settings": {
             "max_completion_tokens": 16384,
             "reasoningEffort": "low",
             "body": {
               "options": {
-                "num_ctx": 96000
+                "num_ctx": 131072
               }
             }
           },
@@ -257,37 +257,37 @@
             }
           }
         },
-        "mistral-5-nano:latest": {
-          "name": "mistral-5-nano:latest (uv)",
-          "limit": {
-            "context": 96000
-          },
-          "settings": {
-            "max_completion_tokens": 16384,
-            "reasoningEffort": "high",
-            "body": {
-              "options": {
-                "num_ctx": 96000
-              }
-            }
-          },
-          "capabilities": {
-            "input": [
-              "text"
-            ],
-            "output": [
-              "text"
-            ],
-            "reasoning": {
-              "supported": true,
-              "effort": [
-                "low",
-                "high",
-                "max"
-              ]
-            }
-          }
-        },
+        // "mistral-5-nano:latest": {
+        //   "name": "mistral-5-nano:latest (uv)",
+        //   "limit": {
+        //     "context": 131072
+        //   },
+        //   "settings": {
+        //     "max_completion_tokens": 16384,
+        //     "reasoningEffort": "high",
+        //     "body": {
+        //       "options": {
+        //         "num_ctx": 131072
+        //       }
+        //     }
+        //   },
+        //   "capabilities": {
+        //     "input": [
+        //       "text"
+        //     ],
+        //     "output": [
+        //       "text"
+        //     ],
+        //     "reasoning": {
+        //       "supported": true,
+        //       "effort": [
+        //         "low",
+        //         "high",
+        //         "max"
+        //       ]
+        //     }
+        //   }
+        // },
         "muse-glimmer-1.5:30b": {
           "name": "muse-glimmer-1.5:30b (uv)",
           "limit": {
@@ -327,6 +327,33 @@
       "package": "@opencode/ai/providers/openai-compatible",
       "settings": {
         "baseURL": "http://ultravision:11434/v1"
+      }
+    },
+    "ia-bridge": {
+      "models": {
+        "qwen3.8:27b": {
+          "name": "qwen3.8:27b (ia bridge)",
+          "limit": {
+            "context": 32768
+          },
+          "settings": {
+            "max_completion_tokens": 16384
+          },
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        }
+      },
+      "name": "ia-http-bridge (local Ollama)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:18082/v1"
       }
     },
     "ultravision": {

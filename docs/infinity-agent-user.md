@@ -136,7 +136,7 @@ Environment=PATH=/home/jeppson/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sb
 # keep it equal to OLLAMA_CONTEXT_LENGTH in podman-compose.yml.
 Environment=IA_BASE_URL=http://127.0.0.1:11434/v1
 Environment=IA_MODEL_ID=qwen4:35b-a3b
-Environment=IA_CONTEXT_WINDOW=96000
+Environment=IA_CONTEXT_WINDOW=131072
 Environment=IA_LOG=warn
 Environment=IA_RUNTIME_LOG=warn
 

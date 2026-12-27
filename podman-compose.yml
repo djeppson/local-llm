@@ -49,7 +49,7 @@ services:
       - HIP_VISIBLE_DEVICES=0
       - OLLAMA_KV_CACHE_TYPE=q4_0
       - OLLAMA_FLASH_ATTENTION=1
-      - OLLAMA_CONTEXT_LENGTH=96000
+      - OLLAMA_CONTEXT_LENGTH=131072
       - OLLAMA_KEEP_ALIVE=30m
     volumes:
       - /var/lib/ollama/.ollama:/var/lib/ollama/.ollama:z

@@ -2,11 +2,11 @@
 
 > Practical guide for running Splash servers on ultravision (M5 Ultra, 96 GB), from command-line eval to launchd service promotion. Consolidates info from [`splash-recipe.md`](splash-recipe.md) and [`splash-research-brief.md`](splash-research-brief.md).
 
-## Current setup (2026-12-12)
+## Current setup (as of 2026-12-27)
 
 **Two serving methods on ultravision:**
 
-- **Splash (:8000):** Qwen4-35B-A3B (MoE, 3B active), 50G memory cap, 96K context
+- **Splash (:8000):** Qwen4-35B-A3B (MoE, 3B active), 40G memory cap, 131072 context
 - **Ollama (:11434):** experimental GGUF models, 20G budget, on-demand loading
 
 **Why this architecture?** Splash is single-model per instance (no multi-model routing, no hot-swap). To experiment with different model architectures, you can either run multiple Splash instances (more memory overhead) or use Ollama as a multi-model server (convenient, on-demand loading, but loses Splash's optimizations).
@@ -25,8 +25,8 @@ splash --version   # expect 1.8.x
 Before starting a new server on the same port, stop the existing one:
 
 ```bash
-# If running as a launchd service:
-launchctl bootout gui/$(id -u)/com.incoai.splash
+# If running as the launchd service:
+sudo launchctl bootout system/com.incoai.splash
 
 # If running from command line:
 pkill -f "splash serve"
@@ -44,8 +44,8 @@ splash serve --model <model-name> \
   --max-memory <memory> \
   --kv-format int8 \
   --max-cache-disk 256G \
-  --max-concurrent-requests 4 \
-  --max-context 96000
+  --max-concurrent-requests 6 \
+  --max-context 131072
 ```
 
 **Example: running a second Splash instance on a different port**
@@ -60,8 +60,8 @@ splash serve --model mlx-community/Qwen3.8-27B-4bit \
   --max-memory 35G \
   --kv-format int8 \
   --max-cache-disk 256G \
-  --max-concurrent-requests 4 \
-  --max-context 96000
+  --max-concurrent-requests 6 \
+  --max-context 131072
 ```
 
 **Note:** The current architecture uses Ollama (:11434) for multi-model serving instead of running multiple Splash instances. See [`machine/ultravision/README.md`](../machine/ultravision/README.md) for the Ollama setup.
@@ -90,9 +90,10 @@ Once you've verified the server works from the command line, you can promote it 
 
 ### 1. Create the plist file
 
+System daemons live in `/Library/LaunchDaemons/` (root-owned), not `~/Library/LaunchAgents/` — the per-user agent form is the pre-migration legacy, kept on disk as rollback:
+
 ```bash
-mkdir -p ~/Library/LaunchAgents
-nano ~/Library/LaunchAgents/com.incoai.splash.plist
+sudo nano /Library/LaunchDaemons/com.incoai.splash.plist
 ```
 
 **Plist template:**
@@ -104,6 +105,8 @@ nano ~/Library/LaunchAgents/com.incoai.splash.plist
 <dict>
     <key>Label</key>
     <string>com.incoai.splash</string>
+    <key>UserName</key>
+    <string>jeppson</string>
     
     <key>ProgramArguments</key>
     <array>
@@ -116,7 +119,7 @@ nano ~/Library/LaunchAgents/com.incoai.splash.plist
         <string>--port</string>
         <string>8000</string>
         <string>--max-memory</string>
-        <string>50G</string>
+        <string>40G</string>
         <string>--kv-format</string>
         <string>int8</string>
         <string>--max-cache-disk</string>
@@ -128,15 +131,19 @@ nano ~/Library/LaunchAgents/com.incoai.splash.plist
         <string>--state-format</string>
         <string>bf16</string>
         <string>--max-concurrent-requests</string>
-        <string>4</string>
+        <string>6</string>
         <string>--max-context</string>
-        <string>96000</string>
+        <string>131072</string>
+        <string>--sampling-default</string>
+        <string>presence_penalty=1.5</string>
         <string>--allowed-host</string>
         <string>ultravision</string>
     </array>
     
     <key>EnvironmentVariables</key>
     <dict>
+        <key>HOME</key>
+        <string>/Users/jeppson</string>
         <key>SPLASH_API_KEY</key>
         <string>your-api-key-here</string>
     </dict>
@@ -156,25 +163,30 @@ nano ~/Library/LaunchAgents/com.incoai.splash.plist
 </plist>
 ```
 
-**Important:** Set the file permissions to 600 so the API key stays private:
+**Important:** Daemons must be root-owned and not group/other-writable, and the file holds the API key — keep it at 600 so the key stays private:
 
 ```bash
-chmod 600 ~/Library/LaunchAgents/com.incoai.splash.plist
+sudo chown root:wheel /Library/LaunchDaemons/com.incoai.splash.plist
+sudo chmod 600 /Library/LaunchDaemons/com.incoai.splash.plist
 ```
 
 ### 2. Load the service
 
 ```bash
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.incoai.splash.plist
+# Register with the system domain (root required)
+sudo launchctl bootstrap system /Library/LaunchDaemons/com.incoai.splash.plist
 ```
 
 ### 3. Verify the service is running
 
 ```bash
-launchctl list | grep com.incoai.splash
+# Ground truth, not the bootstrap exit message
+sudo launchctl print system/com.incoai.splash | grep -E 'state|pid'
+ps -axo user,pid,command | grep '[s]plash serve'
+curl -s http://127.0.0.1:8000/health
 ```
 
-You should see the service listed with a PID.
+The first command should report `state = running` with a PID; the process runs as `jeppson`.
 
 ### 4. Test the service
 
@@ -192,6 +204,7 @@ To run multiple servers on different ports, you need multiple plist files:
 - etc.
 
 Each plist should have:
+
 - Different `--port` argument
 - Different `--model` argument (if serving different models)
 - Different `Label` (e.g., `com.incoai.splash.2`)
@@ -199,7 +212,7 @@ Each plist should have:
 ## Stopping a server
 
 ```bash
-launchctl bootout gui/$(id -u)/com.incoai.splash
+sudo launchctl bootout system/com.incoai.splash
 ```
 
 ## Troubleshooting
@@ -214,6 +227,7 @@ cat /tmp/splash.err
 ```
 
 Common issues:
+
 - Port already in use (another server is running on that port)
 - Model not downloaded yet (first run downloads from Hugging Face)
 - Memory cap too low (model + KV cache exceeds the limit)

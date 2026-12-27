@@ -115,12 +115,14 @@ splash serve \
 
 `splash serve` refuses invalid values at startup (fail-fast on typos).
 
-**On macOS under launchd:** add the flag to `ProgramArguments` in `~/Library/LaunchAgents/com.incoai.splash.plist`, then restart:
+**On macOS under launchd:** add the flag to `ProgramArguments` in `/Library/LaunchDaemons/com.incoai.splash.plist`, then reload. An edited plist needs bootout + bootstrap — `launchctl kickstart` re-runs the registered job without picking up the change:
 
 ```bash
-launchctl bootout gui/$(id -u)/com.incoai.splash
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.incoai.splash.plist
+sudo launchctl bootout system/com.incoai.splash
+sudo launchctl bootstrap system /Library/LaunchDaemons/com.incoai.splash.plist
 ```
+
+(That plist runs as root-owned `600`; see [`splash-server-workflow.md`](splash-server-workflow.md) for the full setup.)
 
 ## Recommended values
 
