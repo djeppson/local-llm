@@ -4,68 +4,33 @@
 
 ______________________________________________________________________
 
-## TL;DR — copy-pasteable recipe
+## TL;DR — research recipe
 
-Assumes: Splash 1.8.0+ installed on ultravision, model not yet on disk. First run downloads weights from Hugging Face (~24 GB GGUF) — expect egress.
+Assumes: Splash 1.8.0+ installed on ultravision, model not yet on disk. First service start downloads weights from Hugging Face (~24 GB GGUF) — expect egress. Create or recreate the service from the system launchd plists in [`splash-server-workflow.md`](splash-server-workflow.md); a foreground server command is not the service-management procedure.
 
 **Shape:** MLX 4-bit main model (`mlx-community/Qwen4-35B-A3B-4bit`) + DFlash2 draft, SSD streaming on for experts and PLE, KV/context in unified memory, LAN bind with API key, disk SSD cache on (`--max-cache-disk`; auto caps at 32 GiB, 256G is an explicit override), vision on. Persistent prefix cache is off by default and not set here.
 
 ### 1. Prepare (one-time)
 
 ```bash
-# Splash (pick one)
 brew install incoai/tap/splash
-splash --version        # expect 1.8.x; documented in Splash's own upgrade notes
+splash --version
 ```
 
-Weights are fetched by the **first `splash serve`** — "The first run downloads the model and its matching draft. Later starts reuse both" (README). No `splash pull` subcommand appears in any fetched doc (README, server.md, models.md, api.md) — treat it as nonexistent/unverified and prefetch by serving once with `--max-context` small, or let the first serve pay the download.
+Weights are fetched by the **first service start** — "The first run downloads the model and its matching draft. Later starts reuse both" (README). No `splash pull` subcommand appears in any fetched doc (README, server.md, models.md, api.md) — treat it as nonexistent/unverified and let the first service start pay the download.
 
-### 3. Serve
+### 2. Serve from a plist
 
-**Environment (add to shell rc or wrap the command):**
+Create the service plist using the workflow above. Put the API key in the plist's `EnvironmentVariables`, and use one of these route definitions in `ProgramArguments`:
 
-```bash
-export SPLASH_API_KEY='<long-random-string>'     # documented env (server.md §Network and authentication); mandatory once you bind 0.0.0.0
-# Optional documented knobs: SPLASH_PORT (default 8000), SPLASH_DATA_DIR (moves models/ + thinking.key),
-# SPLASH_THINKING_TOKEN_BUDGET / SPLASH_THINKING_END_TEXT / SPLASH_REASONING_EFFORT /
-# SPLASH_DEFAULT_REASONING_EFFORT / SPLASH_STRICT_THINKING (server.md server-options table),
-# SPLASH_WEIGHT_CACHE (weights cache dir), SPLASH_CRASH_TRACE=1 (crash traces).
-# NOTE: no SPLASH_EXPERTS_SSD / SPLASH_PLE_SSD / SPLASH_DISABLE_ANE / SPLASH_CACHE_DIR env vars appear
-# in any fetched doc — ANE control is the --disable-ane FLAG; expert/PLE streaming is the --expert-memory /
-# --ple-memory flags. Disk cache location is $TMPDIR/splash-cache-* (server.md §Files Splash writes), not an env var.
-```
+| Route | Model | Arguments |
+| -- | -- | -- |
+| MLX (recommended first) | `mlx-community/Qwen4-35B-A3B-4bit` | `--host 0.0.0.0 --port 8000 --max-memory 60G --kv-format int8 --max-cache-disk 256G --expert-memory auto --ple-memory auto --state-format bf16 --max-concurrent-requests 4 --max-context 96000` |
+| GGUF (if MLX-4bit quality is insufficient) | `unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M` | `--host 0.0.0.0 --port 8000 --max-memory 60G --kv-format int8 --max-cache-disk 256G --expert-memory auto --ple-memory auto --state-format bf16 --max-concurrent-requests 4 --max-context 96000` |
 
-**MLX route (recommended first):**
+Optional documented environment knobs are `SPLASH_PORT` (default 8000), `SPLASH_DATA_DIR` (moves models/ + thinking.key), `SPLASH_THINKING_TOKEN_BUDGET`, `SPLASH_THINKING_END_TEXT`, `SPLASH_REASONING_EFFORT`, `SPLASH_DEFAULT_REASONING_EFFORT`, `SPLASH_STRICT_THINKING`, `SPLASH_WEIGHT_CACHE`, and `SPLASH_CRASH_TRACE=1`.
 
-```bash
-splash serve --model mlx-community/Qwen4-35B-A3B-4bit \
-  --host 0.0.0.0 --port 8000 \
-  --api-key "$SPLASH_API_KEY" \
-  --max-memory 60G \
-  --kv-format int8 \
-  --max-cache-disk 256G \
-  --expert-memory auto \
-  --ple-memory auto \
-  --state-format bf16 \
-  --max-concurrent-requests 4 \
-  --max-context 96000
-```
-
-**GGUF route (if MLX-4bit quality is insufficient):**
-
-```bash
-splash serve --model unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M \
-  --host 0.0.0.0 --port 8000 \
-  --api-key "$SPLASH_API_KEY" \
-  --max-memory 60G \
-  --kv-format int8 \
-  --max-cache-disk 256G \
-  --expert-memory auto \
-  --ple-memory auto \
-  --state-format bf16 \
-  --max-concurrent-requests 4 \
-  --max-context 96000
-```
+No `SPLASH_EXPERTS_SSD`, `SPLASH_PLE_SSD`, `SPLASH_DISABLE_ANE`, or `SPLASH_CACHE_DIR` env vars appear in any fetched doc. ANE control is the `--disable-ane` flag; expert/PLE streaming is the `--expert-memory` and `--ple-memory` flags. Disk cache location is `$TMPDIR/splash-cache-*` (server.md §Files Splash writes), not an env var.
 
 **Flags deliberately not set (defaults are what you want):**
 
@@ -79,25 +44,25 @@ splash serve --model unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M \
 | `--language-only` | Leave OFF — you want vision |
 | Logging files | No `--log-file`/`serve.log` appears in the fetched docs. server.md §Files Splash writes lists: `~/Library/Application Support/Splash` (data dir: `models/`, `runtime/` locks + serve records, `thinking.key`), the HF cache (`~/.cache/huggingface/hub`), the persistent prefix cache (`~/Library/Caches/Splash/prefix-cache`, `--persistent-cache` only), `$TMPDIR/splash-cache-*` (SSD cache, unlinked files), and crash traces (`SPLASH_CRASH_TRACE=1` only). |
 
-### 4. Verify
+### 3. Verify
 
 ```bash
-# health + auth
 curl -sS -H "Authorization: Bearer $SPLASH_API_KEY" http://127.0.0.1:8000/health
 curl -sS http://127.0.0.1:8000/v1/models -H "Authorization: Bearer $SPLASH_API_KEY"
-
-# chat completion
 curl -sS http://127.0.0.1:8000/v1/chat/completions \
   -H "Authorization: Bearer $SPLASH_API_KEY" -H "Content-Type: application/json" \
   -d '{"model":"Qwen4-35B-A3B","messages":[{"role":"user","content":"Say hi in one word."}],"stream":false}'
-
-# speed sanity (expect tens of tok/s decode at moderate context; M5 Ultra should be well above the M3 Max 209 tok/s figure in README)
-# ... use splash's own benchmark or a streaming request and time it
 ```
 
-### 5. Rollback
+Speed sanity: expect tens of tok/s decode at moderate context; M5 Ultra should be well above the M3 Max 209 tok/s figure in README. Use the consolidated benchmark or a streaming request and time it.
 
-Splash stop: **Ctrl+C in the server terminal** (README §Quick start). Model cache stays on disk; no `splash stop` subcommand appears in the fetched docs.
+### 4. Rollback
+
+Stop the service through launchd; model cache stays on disk:
+
+```bash
+sudo launchctl bootout system/com.incoai.splash.muse
+```
 
 **Gotchas in one breath:** auth is off by default and binds loopback-only unless told otherwise — and with auth on, the chat page, `/health` and `/ready` are exempt from the key (server.md server options); `--disable-ane` is a **flag** (prefill on the GPU alone), not an env var — by default a *dense* model's long prompts use the ANE when faster, and whether the ANE participates in Qwen4 (MoE) prefill is not documented in the fetched tables (**unverified**); the first request after start pays the full weight-load + PLE-table construction (do not benchmark cold); 1.8.0 is the version to run for Qwen4 (+16.5% agent decode, NVFP4 KV option, per its release notes); `--kv-format nvfp4` is unvalidated for Qwen4 quality — start with `int8`.
 
@@ -130,7 +95,7 @@ Splash stop: **Ctrl+C in the server terminal** (README §Quick start). Model cac
 - Explicit `--max-memory 60G` is the recommended starting point: leaves ~36 GB for macOS, the browser/TUI, the PLE SSD working set, and headroom. server.md explicitly notes that on a Mac that also runs other applications, `--max-memory` is the mechanism that leaves them room.
 - Weights resident: ~23.7 GB (GGUF Q4 route) or comparable for MLX 4-bit. PLE table: ~10.7 GiB (validate.md). KV cache: INT8 quantized by default for Qwen4; at 1M context this dominates — see context sizing below.
 
-**Concrete flag set (the copy-pasteable block above is this):** `--max-memory 60G --kv-format int8 --expert-memory auto --ple-memory auto --state-format bf16 --max-concurrent-requests 4 --max-cache-disk 256G --max-context 96000`.
+**Concrete flag set (the route arguments above are this):** `--max-memory 60G --kv-format int8 --expert-memory auto --ple-memory auto --state-format bf16 --max-concurrent-requests 4 --max-cache-disk 256G --max-context 96000`.
 
 **Rationale per flag:**
 
@@ -148,7 +113,7 @@ Splash stop: **Ctrl+C in the server terminal** (README §Quick start). Model cac
 
 | Concern | Flag / mechanism | Notes |
 | -- | -- | -- |
-| LAN bind | `--host 0.0.0.0 --port 8000` | server.md server options: `--host` default `127.0.0.1` ("HTTP bind address, or `unix:PATH` for a UNIX socket"); `--port`/`SPLASH_PORT` default `8000`. server.md's own LAN example: `splash serve --model … --host 0.0.0.0 --api-key YOUR_KEY`. A `host:port` form of `--host` is **not documented** — pass the port separately. |
+| LAN bind | `--host 0.0.0.0 --port 8000` | server.md server options: `--host` default `127.0.0.1` ("HTTP bind address, or `unix:PATH` for a UNIX socket"); `--port`/`SPLASH_PORT` default `8000`. server.md's own LAN example uses `--host 0.0.0.0` and `--api-key YOUR_KEY`. A `host:port` form of `--host` is **not documented** — pass the port separately. |
 | Auth | `--api-key KEY` or `SPLASH_API_KEY` env | **Auth is off by default** (server.md §Network and authentication). When auth is on the key is required "on every route but the chat page, `/health` and `/ready`" (server.md server options) — those three stay open even with a key set. **Setting an API key is mandatory once you bind 0.0.0.0** — otherwise the OpenAI-compatible endpoint is unauthenticated on the LAN. |
 | Vision | MLX route: nothing extra (vision tower ships in the MLX checkpoint). GGUF route: `--mmproj` (requires `--model-dir`) | models.md §Vision; server.md server options table. 1.7.6 release notes confirm vision for both MLX and GGUF Qwen4-35B-A3B variants. |
 | Tools / function calling | OpenAI Chat Completions API with `tools` parameter works out of the box; `--sampling-default NAME=VALUE` (repeatable) overrides sampling fields per api.md §Sampling | api.md. No special flag needed for tools. Whether Qwen-family sampling defaults are applied automatically is **unverified** in the fetched docs. |

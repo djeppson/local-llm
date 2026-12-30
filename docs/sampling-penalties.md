@@ -104,25 +104,23 @@ No persistent server configuration is needed for per-request testing.
 
 ### Server-wide defaults (Splash)
 
-`--sampling-default NAME=VALUE` (repeatable) sets the value requests that omit the field take:
+Set `--sampling-default NAME=VALUE` (repeatable) in the Splash service plist's `ProgramArguments`; requests that omit the field then take that value. Add the following entries to the existing argument array:
 
-```bash
-splash serve \
-  --model mlx-community/Qwen4-35B-A3B-4bit \
-  --sampling-default presence_penalty=1.5 \
-  --host 0.0.0.0 --port 8000
+```xml
+<string>--sampling-default</string>
+<string>presence_penalty=1.5</string>
 ```
 
-`splash serve` refuses invalid values at startup (fail-fast on typos).
+Splash rejects invalid values at startup (fail-fast on typos). Use the plist workflow in [`splash-server-workflow.md`](splash-server-workflow.md) to create or recreate the service; do not start a foreground server to apply this setting.
 
-**On macOS under launchd:** add the flag to `ProgramArguments` in `/Library/LaunchDaemons/com.incoai.splash.plist`, then reload. An edited plist needs bootout + bootstrap — `launchctl kickstart` re-runs the registered job without picking up the change:
+An edited plist needs `bootout` + `bootstrap` — `launchctl kickstart` re-runs the registered job without picking up the change:
 
 ```bash
-sudo launchctl bootout system/com.incoai.splash
-sudo launchctl bootstrap system /Library/LaunchDaemons/com.incoai.splash.plist
+sudo launchctl bootout system/com.incoai.splash.muse
+sudo launchctl bootstrap system /Library/LaunchDaemons/com.incoai.splash.muse.plist
 ```
 
-(That plist runs as root-owned `600`; see [`splash-server-workflow.md`](splash-server-workflow.md) for the full setup.)
+The plist holds the API key and should be root-owned with mode `600`.
 
 ## Recommended values
 
