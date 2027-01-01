@@ -22,6 +22,43 @@ The compose service uses the image default user. Under rootless Podman that maps
 
 The legacy **system** unit `/etc/systemd/system/ollama.service` is **disabled** (2026-12-05); the unit file and host binary `/usr/local/bin/ollama` are kept for rollback. It is not part of the current deployment path described here.
 
+## Muse Glimmer 1.5 (dj7900 variant)
+
+The upstream `muse-glimmer-1.5:30b` (27.9B, Q4_K_S, 1M native context) is not used directly. It is wrapped in a host-tuned variant, `muse-glimmer-1.5:30b-dj7900`, created from it via `/api/create` with a `parameters` object (a `modelfile` string in that call is silently ignored — only the base sampling defaults survive):
+
+```sh
+curl -s -X POST http://localhost:11434/api/create -d '{
+  "name": "muse-glimmer-1.5:30b-dj7900",
+  "from": "muse-glimmer-1.5:30b",
+  "parameters": {
+    "num_ctx": 131072,
+    "temperature": 1,
+    "top_k": 64,
+    "top_p": 0.95,
+    "presence_penalty": 0,
+    "repeat_penalty": 1,
+    "draft_num_predict": 4
+  },
+  "stream": false
+}'
+```
+
+Why a variant instead of client `body.options`: the OpenAI-compatible `/v1` endpoint honors only top-level OpenAI fields (`temperature`, `top_p`, `max_completion_tokens`, …). `num_ctx`, `top_k`, `repeat_penalty`, and `draft_num_predict` sent via `body.options` are ignored there (verified cold: `ps` stayed at the 131072 global default). The `OpenCode` ollama entry for this variant therefore carries no `body.options`; sampling and context are baked into the model.
+
+Tuning basis (measured 2026-12-27, 7900 XTX 24 GB):
+
+- **Sampling** is Meta's published guidance (temperature 1.0, top_p 0.95, top_k 64) — do not copy Qwen's low-temperature / high `presence_penalty` profile.
+- **`num_ctx` 131072** vs 131072 / 524288: all decode at ~60–65 tok/s; 1048576 collapses to ~6.6 tok/s (layer offload), so 262k is the largest sane context on this GPU. The KV cache inherits the compose `q4_0` + flash-attention settings.
+- **`draft_num_predict` 4** (bundled DFlash drafter): ~90 tok/s vs ~42 tok/s with drafting disabled; 15 gave no further gain.
+- `reasoningEffort` is a client-side setting (default `high` in the OpenCode entry; model default is `xhigh`).
+
+Verify after recreation:
+
+```sh
+curl -s -X POST http://localhost:11434/api/show -d '{"name":"muse-glimmer-1.5:30b-dj7900"}' | jq .parameters
+curl -s http://localhost:11434/api/ps | jq '.models[] | {name, context_length, size_vram}'
+```
+
 ## Day-2 operations
 
 ```sh

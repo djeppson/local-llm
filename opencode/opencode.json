@@ -197,6 +197,40 @@
               "supported": true
             }
           }
+        },
+        "muse-glimmer-1.5:30b": {
+          "name": "muse-glimmer-1.5:30b (dj)",
+          "limit": {
+            "context": 65536
+          },
+          "settings": {
+            "max_completion_tokens": 8192,
+            "reasoningEffort": "high",
+            "body": {
+              "options": {
+                "num_ctx": 65536
+              }
+            }
+          },
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ],
+            "reasoning": {
+              "supported": true,
+              "effort": [
+                "low",
+                "medium",
+                "high",
+                "xhigh"
+              ]
+            }
+          }
         }
       },
       "name": "Ollama (dj7900)",
@@ -230,7 +264,7 @@
       "name": "ia-http-bridge (Ultravision Muse)",
       "package": "@opencode/ai/providers/openai-compatible",
       "settings": {
-        "baseURL": "http://127.0.0.1:18082/v1"
+        "baseURL": "http://127.0.0.1:17434/v1"
       }
     },
     "ultravision-small": {
